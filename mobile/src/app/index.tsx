@@ -1,0 +1,16 @@
+import { Redirect } from "expo-router";
+import { useApp } from "../state";
+import { Button, ErrorBox, Loading, Page } from "../ui";
+import { startupRoute } from "../domain";
+export default function Index() {
+  const a = useApp();
+  if (!a.ready) return <Loading />;
+  if (a.bootError)
+    return (
+      <Page title="Ombor">
+        <ErrorBox message={a.bootError} />
+        <Button title={a.t("retry")} onPress={() => void a.restore()} />
+      </Page>
+    );
+  return <Redirect href={startupRoute(a.session)} />;
+}

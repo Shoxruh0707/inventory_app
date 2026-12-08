@@ -1,0 +1,9 @@
+.tools/
+.cache/
+artifacts/
+.pnpm-store/
+.env
+.env.*
+!.env.example
+**/.superpowers/
+/mobile/App.tsx

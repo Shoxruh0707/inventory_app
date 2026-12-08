@@ -1,0 +1,138 @@
+import { useState } from "react";
+import { Redirect, router, useLocalSearchParams } from "expo-router";
+import { useApp } from "../../state";
+import {
+  availableBoxes,
+  availablePairSizes,
+  can,
+  saleBody,
+  whole,
+} from "../../domain";
+import { ApiError } from "../../api-core";
+import {
+  Button,
+  Card,
+  Chips,
+  confirm,
+  ErrorBox,
+  Field,
+  Page,
+  Txt,
+  useAction,
+} from "../../ui";
+export default function SaleForm() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const a = useApp();
+  const p = a.products.find((p) => String(p.variantId) === id);
+  const action = useAction();
+  const [kind, setKind] = useState<"pair" | "box">("pair");
+  const [selection, setSelection] = useState("");
+  const [quantity, setQuantity] = useState("1");
+  const [price, setPrice] = useState(String(p?.price ?? ""));
+  if (!a.session) return <Redirect href="/auth" />;
+  if (!can(a.session, "sellProducts"))
+    return (
+      <Page title={a.t("sell")} back>
+        <ErrorBox message={a.t("forbidden")} />
+      </Page>
+    );
+  if (!p)
+    return (
+      <Page title={a.t("sell")} back>
+        <ErrorBox message={a.t("notFound")} />
+      </Page>
+    );
+  const requestedQuantity = /^\d+$/.test(quantity) ? Number(quantity) : 1;
+  const sellableBoxes = availableBoxes(p, requestedQuantity);
+  const choices =
+    kind === "pair"
+      ? availablePairSizes(p, requestedQuantity)
+      : sellableBoxes.map((b) => String(b.id));
+  const submit = () =>
+    action.run(async () => {
+      if (!choices.includes(selection)) throw new Error("required");
+      const body = saleBody(p, kind, selection, whole(quantity), whole(price));
+      try {
+        await a.api.request("/api/inventory/sold", "POST", body);
+      } catch (e) {
+        if (
+          e instanceof ApiError &&
+          e.status === 409 &&
+          e.payload.requiresBoxOpen === true
+        ) {
+          if (
+            !(await confirm(
+              a.t("confirm"),
+              a.t("openToSell"),
+              a.t("confirm"),
+              a.t("cancel"),
+            ))
+          )
+            return;
+          await a.api.request("/api/inventory/sold", "POST", {
+            ...body,
+            open_box_if_needed: true,
+          });
+        } else throw e;
+      }
+      a.changed();
+      router.replace("/(tabs)/sales");
+    });
+  return (
+    <Page title={a.t("sell")} back>
+      <Card>
+        <Txt>
+          {p.artNo} · {p.colour} · {p.material}
+        </Txt>
+        <Chips
+          values={["pairs", "boxes"]}
+          value={kind === "pair" ? "pairs" : "boxes"}
+          onChange={(v) => {
+            setKind(v === "pairs" ? "pair" : "box");
+            setSelection("");
+            setPrice(v === "pairs" ? String(p.price) : "");
+          }}
+        />
+        {kind === "pair" ? (
+          <>
+            <Txt>{a.t("size")}</Txt>
+            <Chips values={choices} value={selection} onChange={setSelection} />
+          </>
+        ) : (
+          sellableBoxes.map((b) => (
+            <Button
+              key={b.id}
+              tone={selection === String(b.id) ? "primary" : "secondary"}
+              title={`${b.sizeRange} · ${b.quantity} ${a.t("boxes")}`}
+              onPress={() => setSelection(String(b.id))}
+            />
+          ))
+        )}
+        {kind === "box" && !choices.length && <Txt>{a.t("noStock")}</Txt>}
+        <Field
+          label={a.t("quantity")}
+          keyboardType="number-pad"
+          value={quantity}
+          onChangeText={setQuantity}
+        />
+        <Field
+          label={a.t(kind === "pair" ? "salePrice" : "boxPrice")}
+          keyboardType="number-pad"
+          value={price}
+          onChangeText={setPrice}
+        />
+        <Txt>
+          {a.t("total")}:{" "}
+          {a.money((Number(price) || 0) * (Number(quantity) || 0))}
+        </Txt>
+        <ErrorBox message={action.error} />
+        <Button
+          title={a.t(action.busy ? "loading" : "sell")}
+          tone="green"
+          disabled={action.busy || !selection}
+          onPress={() => void submit()}
+        />
+      </Card>
+    </Page>
+  );
+}

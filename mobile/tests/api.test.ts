@@ -1,0 +1,155 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { ApiClient, ApiError, unwrapData } from "../src/api-core.ts";
+function setup(handler: (url: string, init: any) => Promise<Response>) {
+  let cookie: string | null = null;
+  let expired = 0;
+  const client = new ApiClient(
+    "https://example.com",
+    handler,
+    {
+      get: async () => cookie,
+      set: async (v) => {
+        cookie = v;
+      },
+    },
+    () => {
+      expired++;
+    },
+  );
+  return { client, cookie: () => cookie, expired: () => expired };
+}
+test("persist login cookie, send on following request, accept empty signout", async () => {
+  const s = setup(async (url, init) => {
+    if (url.endsWith("/login"))
+      return new Response("{}", {
+        headers: { "set-cookie": "session=xyz; HttpOnly; Path=/" },
+      });
+    assert.equal(init.headers.Cookie, "session=xyz");
+    return new Response(null, { status: 204 });
+  });
+  await s.client.request("/api/auth/login", "POST", {});
+  assert.equal(s.cookie(), "session=xyz");
+  await s.client.request("/api/auth/signout", "POST");
+  assert.equal(s.cookie(), null);
+});
+test("preserves structured box confirmation and does not retry writes", async () => {
+  let calls = 0;
+  const s = setup(async () => {
+    calls++;
+    return new Response(JSON.stringify({ requiresBoxOpen: true }), {
+      status: 409,
+    });
+  });
+  await assert.rejects(
+    s.client.request("/api/inventory/sold", "POST", {}),
+    (e: ApiError) => e.status === 409 && e.payload.requiresBoxOpen === true,
+  );
+  assert.equal(calls, 1);
+});
+test("expired protected session clears stored session and notifies once", async () => {
+  const s = setup(async () => new Response("{}", { status: 401 }));
+  await assert.rejects(s.client.request("/api/products"));
+  assert.equal(s.expired(), 1);
+});
+test("late response from an old session cannot expire a new login", async () => {
+  let finish!: (r: Response) => void;
+  const s = setup(async (url) =>
+    url.endsWith("/login")
+      ? new Response("{}", {
+          headers: { "set-cookie": "session=new; HttpOnly" },
+        })
+      : new Promise<Response>((resolve) => {
+          finish = resolve;
+        }),
+  );
+  const old = s.client.request("/api/products");
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  await s.client.request("/api/auth/login", "POST", {});
+  finish(new Response("{}", { status: 401 }));
+  await assert.rejects(old);
+  assert.equal(s.cookie(), "session=new");
+  assert.equal(s.expired(), 0);
+});
+
+test("unwrap accepts enveloped and direct API responses", () => {
+  assert.deepEqual(unwrapData({ success: true, data: { id: 7 } }), { id: 7 });
+  assert.deepEqual(unwrapData({ id: 8 }), { id: 8 });
+});
+
+test("public auth failures do not expire an unrelated stored session", async () => {
+  const publicPaths = [
+    "/api/auth/login",
+    "/api/auth/signup/start",
+    "/api/auth/signup/verify",
+    "/api/auth/verification/resend",
+    "/api/auth/password-reset/start",
+    "/api/auth/password-reset/verify",
+    "/api/auth/password-reset/complete",
+  ];
+  for (const path of publicPaths) {
+    const s = setup(async () =>
+      new Response(JSON.stringify({ error: "invalidCredentials" }), {
+        status: 401,
+      }),
+    );
+    await assert.rejects(s.client.request(path, "POST", {}), ApiError);
+    assert.equal(s.expired(), 0, path);
+  }
+});
+
+test("API client replaces and removes the persisted cookie", async () => {
+  let call = 0;
+  const s = setup(async () => {
+    call++;
+    return new Response(call === 1 ? "{}" : null, {
+      status: call === 1 ? 200 : 204,
+      headers: {
+        "set-cookie":
+          call === 1
+            ? "session=replaced; HttpOnly; Path=/"
+            : "session=; Max-Age=0; HttpOnly; Path=/",
+      },
+    });
+  });
+  await s.client.request("/api/auth/login", "POST", {});
+  assert.equal(s.cookie(), "session=replaced");
+  await s.client.request("/api/auth/signout", "POST");
+  assert.equal(s.cookie(), null);
+});
+
+test("API client preserves malformed JSON and service status details", async () => {
+  const malformed = setup(async () => new Response("not-json"));
+  await assert.rejects(
+    malformed.client.request("/api/products"),
+    (error: ApiError) =>
+      error.status === 200 && error.payload.error === "invalidResponse",
+  );
+
+  for (const status of [429, 503]) {
+    const s = setup(async () =>
+      new Response(JSON.stringify({ error: "temporarilyUnavailable", retryAfter: 60 }), {
+        status,
+      }),
+    );
+    await assert.rejects(
+      s.client.request("/api/products"),
+      (error: ApiError) =>
+        error.status === status && error.payload.retryAfter === 60,
+    );
+  }
+});
+
+test("API client never retries an uncertain write", async () => {
+  let calls = 0;
+  const s = setup(async () => {
+    calls++;
+    throw new TypeError("network down");
+  });
+  await assert.rejects(
+    s.client.request("/api/store", "POST", { storeName: "Test" }),
+    (error: ApiError) =>
+      error.status === 0 && error.payload.error === "uncertainWrite",
+  );
+  assert.equal(calls, 1);
+});
