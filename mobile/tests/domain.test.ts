@@ -22,6 +22,7 @@ import {
   validateVerifiedSignup,
   startupRoute,
   filterInventory,
+  groupInventoryByArticle,
   sizeRows,
   availablePairSizes,
   availableBoxes,
@@ -88,6 +89,16 @@ test("inventory tokens match in any order across attributes and sizes", () => {
   assert.deepEqual(filterInventory(products, "loafer klassik").map((p) => p.variantId), [2]);
   assert.deepEqual(filterInventory(products, ""), products);
   assert.deepEqual(filterInventory(products, "shoe-not-found"), []);
+});
+
+test("groups article variants and keeps all variants when one matches search", () => {
+  const products = [
+    { artNo: "A-1", variantId: 1, colour: "Black", material: "Leather", inventory: [] },
+    { artNo: "A-1", variantId: 2, colour: "Red", material: "Leather", inventory: [] },
+    { artNo: "B-2", variantId: 3, colour: "White", material: "Mesh", inventory: [] },
+  ] as any;
+  assert.deepEqual(groupInventoryByArticle(products).map((group) => group.products.map((p) => p.variantId)), [[1, 2], [3]]);
+  assert.deepEqual(groupInventoryByArticle(products, "red").map((group) => group.products.map((p) => p.variantId)), [[1, 2]]);
 });
 
 test("sizes 33 through 44 are always present and preserve quantities", () => {

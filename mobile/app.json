@@ -15,10 +15,10 @@
       "permissions": [
         "INTERNET",
         "CAMERA",
+        "RECORD_AUDIO",
         "READ_MEDIA_IMAGES"
       ],
       "blockedPermissions": [
-        "android.permission.RECORD_AUDIO",
         "android.permission.SYSTEM_ALERT_WINDOW",
         "android.permission.VIBRATE"
       ],
@@ -42,7 +42,7 @@
         {
           "cameraPermission": "Mahsulot rasmini olish uchun kameraga ruxsat bering / Разрешите доступ к камере для фото товара",
           "photosPermission": "Mahsulot rasmini tanlash / Выбрать фото товара",
-          "microphonePermission": false
+          "microphonePermission": "Mahsulotni ovoz bilan kiritish uchun mikrofonga ruxsat bering / Разрешите доступ к микрофону для голосового ввода товара"
         }
       ],
       "@react-native-community/datetimepicker",

@@ -117,7 +117,7 @@ export default function Sales() {
         contentContainerStyle={styles.content}
         ListHeaderComponent={
           <View style={{ gap: 16 }}>
-            <Text style={styles.title}>{a.t("sales")}</Text>
+          <Text style={styles.title}>Sotuvlar tarixi</Text>
             {!a.session?.store && <ErrorBox message={a.t("noStore")} />}
             <Card>
               <View style={[styles.row, { justifyContent: "space-between" }]}>

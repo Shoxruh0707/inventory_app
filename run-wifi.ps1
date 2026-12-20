@@ -24,9 +24,24 @@ if (-not $Address -or $Address -notin $interfaces.IPv4Address.IPAddress -or
 }
 
 $apk = Join-Path $PSScriptRoot "artifacts\Ombor-WiFi-$Address.apk"
-if ($Rebuild -or -not (Test-Path -LiteralPath $apk -PathType Leaf)) {
+$hasTinyAsr = $false
+if (-not $Rebuild -and (Test-Path -LiteralPath $apk -PathType Leaf)) {
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    try {
+        $archive = [IO.Compression.ZipFile]::OpenRead($apk)
+        try {
+            $hasTinyAsr = $null -ne $archive.GetEntry('assets/uz.tzf.gzip') -and
+                $null -ne $archive.GetEntry('assets/silero_vad.onnx.gzip') -and
+                $null -ne $archive.GetEntry('assets/tinyasr-LICENSE.txt') -and
+                $null -ne $archive.GetEntry('lib/arm64-v8a/libtinyasr.so')
+        } finally { $archive.Dispose() }
+    } catch [System.IO.InvalidDataException] {
+        Write-Warning 'The cached Wi-Fi APK is unreadable. Rebuilding it.'
+    }
+}
+if (-not $hasTinyAsr) {
     New-Item -ItemType Directory -Force -Path (Split-Path -Parent $apk) | Out-Null
-    & (Join-Path $PSScriptRoot 'mobile\scripts\build-lan-apk.ps1') -Address $Address -OutputPath $apk
+    & (Join-Path $PSScriptRoot 'mobile\scripts\build-tinyasr-test-apk.ps1') -Address $Address -OutputPath $apk
 }
 
 $origin = "http://${Address}:4173"

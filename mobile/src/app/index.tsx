@@ -3,6 +3,7 @@ import { useApp } from "../state";
 import { Button, ErrorBox, Loading, Page } from "../ui";
 import { startupRoute } from "../domain";
 export default function Index() {
+  if (process.env.EXPO_PUBLIC_FRONTEND_PREVIEW === "1") return <Redirect href="/preview" />;
   const a = useApp();
   if (!a.ready) return <Loading />;
   if (a.bootError)

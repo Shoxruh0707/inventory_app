@@ -45,6 +45,22 @@ export function filterInventory(products: Product[], query: string) {
     return tokens.every((token) => haystack.some((value) => value.includes(token)));
   });
 }
+
+export type ProductArticleGroup = { artNo: string; products: Product[] };
+
+/** Group variants by article while keeping the API's stable product order. */
+export function groupInventoryByArticle(products: Product[], query = "") {
+  const matched = filterInventory(products, query);
+  const articleNumbers = new Set(matched.map((product) => product.artNo));
+  const groups = new Map<string, ProductArticleGroup>();
+  for (const product of products) {
+    if (!articleNumbers.has(product.artNo)) continue;
+    const existing = groups.get(product.artNo);
+    if (existing) existing.products.push(product);
+    else groups.set(product.artNo, { artNo: product.artNo, products: [product] });
+  }
+  return [...groups.values()];
+}
 export function sizeRows(product: Pick<Product, "inventory">) {
   const quantities = new Map(
     (product.inventory ?? []).map((row) => [String(row.size), Number(row.quantity)]),

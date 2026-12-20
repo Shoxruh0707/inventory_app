@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { ScrollView, Text, View } from "react-native";
+import { Pressable, ScrollView, Text, View } from "react-native";
 import {
   Redirect,
   router,
@@ -12,6 +12,7 @@ import type { ApiMethod } from "../../api-core";
 import {
   Button,
   Card,
+  colors,
   confirm,
   ErrorBox,
   Loading,
@@ -26,7 +27,13 @@ export default function Detail() {
   const a = useApp();
   const action = useAction();
   const [loading, setLoading] = useState(false);
-  const p = a.products.find((p) => String(p.variantId) === id);
+  const [selectedVariantId, setSelectedVariantId] = useState(id);
+  const [maintenanceOpen, setMaintenanceOpen] = useState(false);
+  const baseProduct = a.products.find((product) => String(product.variantId) === id);
+  const articleProducts = baseProduct
+    ? a.products.filter((product) => product.artNo === baseProduct.artNo)
+    : [];
+  const p = articleProducts.find((product) => String(product.variantId) === selectedVariantId) ?? baseProduct;
   useFocusEffect(
     useCallback(() => {
       setLoading(true);
@@ -90,6 +97,29 @@ export default function Detail() {
           <Photo size={220} />
         )}
       </ScrollView>
+      {articleProducts.length > 1 && (
+        <Card>
+          <Text style={styles.h2}>{a.t("variants")}</Text>
+          <View style={styles.wrap}>
+            {articleProducts.map((variant) => {
+              const active = variant.variantId === p.variantId;
+              return (
+                <Pressable
+                  key={variant.variantId}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
+                  onPress={() => setSelectedVariantId(String(variant.variantId))}
+                  style={[styles.chip, active && { backgroundColor: colors.greenSoft, borderColor: colors.green }]}
+                >
+                  <Text style={{ fontWeight: active ? "800" : "600", color: active ? colors.green : colors.ink }}>
+                    {variant.colour} · {variant.material}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </Card>
+      )}
       <Card>
         <Text style={styles.h2}>{p.name}</Text>
         <Txt muted>
@@ -107,7 +137,7 @@ export default function Detail() {
             title={a.t("sell")}
             tone="green"
             disabled={action.busy}
-            onPress={() => router.push(`/sale/${id}`)}
+            onPress={() => router.push(`/sale/${p.variantId}`)}
           />
         ) : !hasStock ? (
           <Txt muted>{a.t("outOfStock")}</Txt>
@@ -116,9 +146,10 @@ export default function Detail() {
       <ErrorBox message={action.error} />
       <Card>
         <Text style={styles.h2}>{a.t("looseStock")}</Text>
+        <View style={styles.wrap}><View style={styles.chip}><Txt>{sizeRows(p).reduce((sum, row) => sum + row.quantity, 0)} juft</Txt></View><View style={styles.chip}><Txt>{(p.boxStock ?? []).reduce((sum, box) => sum + Number(box.quantity), 0)} quti</Txt></View></View>
         <View style={styles.wrap}>
           {sizeRows(p).map((row) => (
-            <View key={row.size} style={styles.chip}>
+            <View key={row.size} style={[styles.chip, row.quantity < 1 && { opacity: 0.45 }]}>
               <Txt>
                 {row.size}: {row.quantity}
               </Txt>
@@ -147,19 +178,23 @@ export default function Detail() {
       {canMutate && (
         <>
           <Card>
-            {(["add", "edit", "prices", "pairs", "boxes"] as const).map(
+            {(["add", "edit", "prices"] as const).map(
               (mode, i) => (
                 <Button
                   key={mode}
                   title={a.t(
-                    ["addStock", "edit", "prices", "pairStock", "boxStock"][i],
+                    ["addStock", "edit", "prices"][i],
                   )}
                   tone="secondary"
                   disabled={action.busy}
-                  onPress={() => router.push(`/form?mode=${mode}&id=${id}`)}
+                  onPress={() => router.push(`/form?mode=${mode}&id=${p.variantId}`)}
                 />
               ),
             )}
+            <Pressable onPress={() => setMaintenanceOpen((value) => !value)} style={[styles.row, { justifyContent: "space-between" }]}><Text style={styles.h2}>Boshqa amallar</Text><Text style={{ color: colors.green }}>{maintenanceOpen ? "⌃" : "⌄"}</Text></Pressable>
+            {maintenanceOpen && <View style={{ gap: 10 }}>
+              {(["pairs", "boxes"] as const).map((mode, i) => <Button key={mode} title={[a.t("pairStock"), a.t("boxStock")][i]} tone="secondary" disabled={action.busy} onPress={() => router.push(`/form?mode=${mode}&id=${p.variantId}`)} />)}
+            </View>}
           </Card>
           <Card>
             <Text style={styles.h2}>{a.t("history")}</Text>

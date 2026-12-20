@@ -11,6 +11,17 @@ You are updating the backend for the Ombor shoe-store inventory mobile app. Impl
 - Monetary values are whole UZS amounts. Keep response numbers compatible with JavaScript safe integers.
 - Existing mobile routes must remain backward compatible.
 
+## Product creation with several variants
+
+`POST /api/products` accepts 1 to 50 explicit pairs in `variants`, for example
+`[{ "colour": "Black", "material": "Leather" }, { "colour": "Red", "material": "Zamsha" }]`.
+Send article details, seasons, prices, images, `inventory` and `boxQuantity` once
+at the top level. The server applies the stock entry to each pair in one
+transaction. Existing matching variants in the active store receive the same
+stock increment. A batch returns `data.variants` in request order, with status
+201 if it created any variants or 200 if all pairs matched existing variants.
+The legacy single-pair request still accepts top-level `colour` and `material`.
+
 ## 1. Product suggestion endpoint
 
 Add:

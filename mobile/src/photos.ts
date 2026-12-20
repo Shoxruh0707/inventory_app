@@ -22,19 +22,19 @@ async function processPhoto(uri: string, position: number): Promise<Photo> {
   };
 }
 
-export async function pickPhotos(remaining: number): Promise<Photo[]> {
-  if (remaining < 1) return [];
+export async function pickPhotos(remaining?: number): Promise<Photo[]> {
+  if (remaining !== undefined && remaining < 1) return [];
   const result = await ImagePicker.launchImageLibraryAsync({
     mediaTypes: ["images"],
     quality: 0.85,
     allowsMultipleSelection: true,
     orderedSelection: true,
-    selectionLimit: remaining,
+    ...(remaining === undefined ? {} : { selectionLimit: remaining }),
   });
   if (result.canceled) return [];
   return Promise.all(
     result.assets
-      .slice(0, remaining)
+      .slice(0, remaining ?? result.assets.length)
       .map((asset, index) => processPhoto(asset.uri, index)),
   );
 }

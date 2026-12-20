@@ -35,7 +35,7 @@ export default function Settings() {
     });
   };
   return (
-    <Page title={a.t("storeProfile")}>
+    <Page title="Profil">
       {store ? (
         <Card>
           <Photo path={store.storeImage ?? undefined} size={110} />

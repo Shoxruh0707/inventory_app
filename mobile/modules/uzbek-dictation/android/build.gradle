@@ -1,0 +1,85 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+android {
+  namespace 'me.ombor.dictation'
+  defaultConfig {
+    versionCode 1
+    versionName '1.0.0'
+  }
+}
+
+def tinyAsrPath = providers.environmentVariable('OMBOR_TINYASR_ARTIFACTS').orNull
+
+dependencies {
+  implementation 'net.java.dev.jna:jna:5.18.1@aar'
+}
+
+if (tinyAsrPath != null) {
+  def tinyAsr = file(tinyAsrPath)
+  def verifyTinyAsr = tasks.register('verifyTinyAsrArtifacts') {
+    doLast {
+      for (def entry : ['assets/uz.tzf.gzip', 'assets/silero_vad.onnx.gzip', 'assets/tinyasr-LICENSE.txt', 'jniLibs/arm64-v8a/libtinyasr.so']) {
+        if (!new File(tinyAsr, entry).isFile()) throw new GradleException("Missing TinyASR build artifact: ${entry}")
+      }
+    }
+  }
+  tasks.matching { it.name.endsWith('JniLibFolders') }.configureEach { dependsOn(verifyTinyAsr) }
+  android.sourceSets.main.java.srcDir('src/tinyasr/java')
+  android.sourceSets.main.assets.srcDir(new File(tinyAsr, 'assets'))
+  android.sourceSets.main.jniLibs.srcDir(new File(tinyAsr, 'jniLibs'))
+  return
+}
+
+android.sourceSets.main.java.srcDir('src/vosk/java')
+dependencies {
+  implementation 'com.alphacephei:vosk-android:0.3.75@aar'
+}
+
+def modelName = 'vosk-model-small-uz-0.22.zip'
+def modelHash = 'ffb77328df64f222a3fac6e368e0baff9dc1258f11b6b5ca5deaa82e5f688e6a'
+def modelAssets = layout.buildDirectory.dir('generated/uzbek-model-assets')
+
+def stageModel = tasks.register('stageUzbekModel') {
+  inputs.property('sha256', modelHash)
+  outputs.file(modelAssets.map { it.file(modelName) })
+  doLast {
+    def asset = modelAssets.get().file(modelName).asFile
+    def cached = new File(gradle.gradleUserHomeDir, "caches/ombor/${modelName}")
+    cached.parentFile.mkdirs()
+    asset.parentFile.mkdirs()
+    def temporary = File.createTempFile('vosk-uz-', '.zip', cached.parentFile)
+    try {
+      if (cached.isFile()) {
+        java.nio.file.Files.copy(cached.toPath(), temporary.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+      } else {
+        def connection = new URI("https://alphacephei.com/vosk/models/${modelName}").toURL().openConnection()
+        connection.connectTimeout = 30000
+        connection.readTimeout = 60000
+        connection.inputStream.withCloseable { input ->
+          temporary.withOutputStream { output -> output << input }
+        }
+      }
+      def digest = java.security.MessageDigest.getInstance('SHA-256')
+      temporary.withInputStream { input ->
+        byte[] buffer = new byte[65536]
+        int count
+        while ((count = input.read(buffer)) != -1) digest.update(buffer, 0, count)
+      }
+      if (digest.digest().encodeHex().toString() != modelHash) {
+        throw new GradleException("Invalid Uzbek speech model checksum. Remove ${cached} and rebuild.")
+      }
+      if (!cached.isFile()) {
+        java.nio.file.Files.copy(temporary.toPath(), cached.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+      }
+      java.nio.file.Files.move(temporary.toPath(), asset.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+    } finally {
+      temporary.delete()
+    }
+  }
+}
+
+android.sourceSets.main.assets.srcDir(modelAssets)
+tasks.named('preBuild').configure { dependsOn(stageModel) }

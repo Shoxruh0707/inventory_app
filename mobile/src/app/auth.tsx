@@ -98,12 +98,12 @@ export default function Auth() {
             width: 52,
             height: 52,
             borderRadius: 17,
-            backgroundColor: colors.green,
+            backgroundColor: colors.greenSoft,
             alignItems: "center",
             justifyContent: "center",
           }}
         >
-          <Ionicons name="layers" size={27} color="#fff" />
+          <Ionicons name="cube-outline" size={27} color={colors.green} />
         </View>
         <Text style={[styles.title, { color: colors.navy }]}>Ombor</Text>
         <Text style={[styles.h2, { fontSize: 17 }]}>{a.t("welcome")}</Text>
@@ -121,7 +121,7 @@ export default function Auth() {
             flexDirection: "row",
             padding: 3,
             borderRadius: 12,
-            backgroundColor: "#e6ebe7",
+            backgroundColor: colors.surface,
           }}
         >
           {([false, true] as const).map((value) => {
@@ -139,7 +139,7 @@ export default function Auth() {
                   paddingHorizontal: 15,
                   paddingVertical: 9,
                   borderRadius: 10,
-                  backgroundColor: active ? "#fff" : "transparent",
+                  backgroundColor: active ? colors.greenSoft : "transparent",
                 }}
               >
                 <Text

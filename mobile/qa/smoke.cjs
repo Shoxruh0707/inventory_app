@@ -168,7 +168,15 @@ const fs = require("node:fs");
         };
       else if (requestPath === "/api/store/entry-code/regenerate")
         value = { success: true, data: { entryCode: "ABCDEF1234" } };
-      else if (requestPath === "/api/products")
+      else if (requestPath === "/api/products" && init.method === "POST") {
+        status = 201;
+        value = {
+          success: true,
+          data: { variants: body.variants.map((variant, index) => ({
+            ...product, ...variant, id: 18, variantId: 43 + index, inventory: body.inventory,
+          })) },
+        };
+      } else if (requestPath === "/api/products")
         value = { success: true, data: [product] };
       else if (requestPath === "/api/meta")
         value = {
@@ -333,7 +341,26 @@ const fs = require("node:fs");
     assert.equal(await page.getByLabel("38", { exact: true }).inputValue(), "1");
     await page.getByRole("button", { name: "Kamera", exact: true }).waitFor();
     await page.getByRole("button", { name: "Galereya", exact: true }).waitFor();
-    await page.getByText(/Orqaga/).first().click();
+    const sharedMaterial = page.getByLabel("Barcha variantlar uchun bir xil material", { exact: true });
+    await page.getByRole("button", { name: "+ Variant qo‘shish", exact: true }).click();
+    await page.getByLabel("Rang", { exact: true }).nth(1).fill("Red");
+    assert.equal(await page.getByLabel("Material", { exact: true }).count(), 1);
+    await sharedMaterial.click();
+    assert.equal(await page.getByLabel("Material", { exact: true }).nth(1).inputValue(), "Leather");
+    await page.getByLabel("Material", { exact: true }).nth(1).fill("Zamsha");
+    await page.getByRole("button", { name: "+ Variant qo‘shish", exact: true }).click();
+    await page.getByRole("button", { name: "Variantni olib tashlash", exact: true }).last().click();
+    assert.equal(await page.getByLabel("38", { exact: true }).inputValue(), "1");
+    await page.getByRole("button", { name: "Saqlash", exact: true }).click();
+    await page.waitForURL((url) => !url.pathname.endsWith("/form"));
+    const savedProduct = await page.evaluate(() => window.__requests.find(
+      (request) => request.path === "/api/products" && request.method === "POST",
+    )?.body);
+    assert.deepEqual(savedProduct.variants, [
+      { colour: "Black", material: "Leather" },
+      { colour: "Red", material: "Zamsha" },
+    ]);
+    assert.deepEqual(savedProduct.inventory.filter((row) => row.quantity > 0), [{ size: "38", quantity: 1 }]);
     await page.getByRole("button", { name: /SH-2026.*Klassik tufli/ }).last().click();
     await page.getByRole("button", { name: "Sotish", exact: true }).click();
     await page.getByRole("button", { name: "38", exact: true }).click();

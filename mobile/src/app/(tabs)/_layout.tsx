@@ -12,7 +12,7 @@ export default function TabsLayout() {
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: colors.blue,
-        tabBarStyle: { backgroundColor: "#fff" },
+        tabBarStyle: { position: "absolute", left: 8, right: 8, bottom: 8, height: 64, paddingBottom: 7, paddingTop: 7, borderTopWidth: 1, borderTopColor: colors.line, borderRadius: 18, backgroundColor: colors.surface, shadowColor: "#000", shadowOpacity: 0.28, shadowRadius: 18, shadowOffset: { width: 0, height: 7 }, elevation: 8 },
         tabBarLabelStyle: { fontWeight: "600" },
       }}
     >
@@ -37,9 +37,9 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="settings"
         options={{
-          title: a.t("settings"),
+          title: "Profil",
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="settings-outline" color={color} size={size} />
+            <Ionicons name="person-outline" color={color} size={size} />
           ),
         }}
       />

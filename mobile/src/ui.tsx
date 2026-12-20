@@ -22,49 +22,52 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useApp, ORIGIN } from "./state";
-import { adjustQuantity, initials, roleTranslationKey } from "./domain";
+import { adjustQuantity } from "./domain";
 import { operationGate } from "./operation";
 export const colors = {
-  bg: "#f4f6f3",
-  surface: "#ffffff",
-  ink: "#17211b",
-  muted: "#66736b",
-  blue: "#176b4d",
-  green: "#176b4d",
-  greenSoft: "#e8f4ee",
-  navy: "#18312a",
+  bg: "#111a16",
+  surface: "#1b2722",
+  ink: "#f0f5f1",
+  muted: "#a2b0a8",
+  blue: "#58a989",
+  green: "#58a989",
+  greenSoft: "#203c32",
+  navy: "#f0f5f1",
   amber: "#d89a2b",
-  line: "#dfe6e1",
+  line: "#36473f",
   red: "#b43b3b",
 };
 export const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.bg },
-  websiteHeader: { backgroundColor: colors.surface, borderBottomWidth: 1, borderBottomColor: colors.line, padding: 16, gap: 12, marginHorizontal: -18, marginTop: -18 },
-  websiteTitle: { fontSize: 20, fontWeight: "800", color: colors.ink },
-  websiteSubtitle: { fontSize: 12, color: colors.muted, marginTop: 2 },
+  websiteHeader: { backgroundColor: colors.bg, borderBottomWidth: 1, borderBottomColor: colors.line, padding: 16, gap: 11, marginHorizontal: -18, marginTop: -18 },
+  websiteTitle: { fontSize: 20, fontWeight: "800", color: colors.ink, letterSpacing: -0.7 },
+  websiteSubtitle: { fontSize: 11, color: colors.muted, marginTop: 2 },
   websiteActions: { flexDirection: "row", gap: 7 },
-  websiteSearch: { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: "#fff", borderWidth: 1, borderColor: "#cbd5e1", borderRadius: 9, paddingHorizontal: 12, minHeight: 44 },
+  connectionChip: { flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start", borderRadius: 999, paddingHorizontal: 10, paddingVertical: 6, backgroundColor: colors.greenSoft },
+  connectionDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.green },
+  connectionText: { color: colors.green, fontSize: 11, fontWeight: "700" },
+  websiteSearch: { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, borderRadius: 14, paddingHorizontal: 12, minHeight: 48 },
   websiteSearchInput: { flex: 1, fontSize: 14, color: colors.ink, paddingVertical: 8 },
-  websiteEmpty: { backgroundColor: "#fff", borderWidth: 2, borderStyle: "dashed", borderColor: "#cbd5e1", borderRadius: 18, padding: 28, alignItems: "center", gap: 10 },
-  websiteEmptyIcon: { width: 64, height: 64, borderRadius: 32, backgroundColor: "#f1f5f9", alignItems: "center", justifyContent: "center" },
+  websiteEmpty: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, borderRadius: 18, padding: 24, alignItems: "center", gap: 10, shadowColor: "#000", shadowOpacity: 0.16, shadowRadius: 18, elevation: 4 },
+  websiteEmptyIcon: { width: 56, height: 56, borderRadius: 17, backgroundColor: colors.greenSoft, alignItems: "center", justifyContent: "center" },
   websiteEmptyTitle: { fontSize: 18, fontWeight: "700", color: colors.ink },
   websiteEmptyText: { fontSize: 14, color: colors.muted, textAlign: "center", marginBottom: 6 },
-  content: { padding: 18, gap: 14, paddingBottom: 56 },
+  content: { padding: 16, gap: 14, paddingBottom: 104 },
   card: {
     backgroundColor: colors.surface,
-    borderRadius: 18,
-    padding: 16,
+    borderRadius: 16,
+    padding: 14,
     gap: 12,
     borderWidth: 1,
     borderColor: colors.line,
     shadowColor: "#18312a",
-    shadowOpacity: 0.05,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 5 },
-    elevation: 2,
+    shadowOpacity: 0.07,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 7 },
+    elevation: 3,
   },
-  title: { fontSize: 26, fontWeight: "800", color: colors.ink },
-  h2: { fontSize: 18, fontWeight: "700", color: colors.ink },
+  title: { fontSize: 22, fontWeight: "800", color: colors.ink, letterSpacing: -0.7 },
+  h2: { fontSize: 17, fontWeight: "700", color: colors.ink },
   text: { fontSize: 15, color: colors.ink, lineHeight: 22 },
   muted: { fontSize: 13, color: colors.muted, lineHeight: 20 },
   row: { flexDirection: "row", alignItems: "center", gap: 10 },
@@ -72,13 +75,13 @@ export const styles = StyleSheet.create({
   input: {
     borderWidth: 1,
     borderColor: colors.line,
-    borderRadius: 12,
+    borderRadius: 14,
     paddingHorizontal: 14,
     paddingVertical: 13,
     fontSize: 16,
     color: colors.ink,
     backgroundColor: colors.surface,
-    minHeight: 48,
+    minHeight: 46,
   },
   button: {
     minHeight: 48,
@@ -96,13 +99,15 @@ export const styles = StyleSheet.create({
     borderColor: colors.line,
     backgroundColor: colors.surface,
   },
-  error: { backgroundColor: "#fef2f2", padding: 14, borderRadius: 12 },
+  error: { backgroundColor: "#3a2426", padding: 14, borderRadius: 12, borderWidth: 1, borderColor: "#6b3b3d" },
   photo: {
     width: 76,
     height: 76,
     borderRadius: 14,
-    backgroundColor: "#e2e8f0",
+    backgroundColor: colors.greenSoft,
   },
+  bottomNavigation: { position: "absolute", left: 8, right: 8, bottom: 8, flexDirection: "row", gap: 4, padding: 7, borderWidth: 1, borderColor: colors.line, borderRadius: 18, backgroundColor: colors.surface, elevation: 8 },
+  navItem: { flex: 1, alignItems: "center", justifyContent: "center", gap: 3, minHeight: 50, borderRadius: 12, paddingVertical: 5 },
 });
 
 const FocusScrollContext = createContext<((input: NativeTextInput) => void) | null>(null);
@@ -128,7 +133,7 @@ export function IconButton({
     tone === "primary"
       ? colors.green
       : tone === "danger"
-        ? "#fdecec"
+                ? "#3a2426"
         : colors.surface;
   return (
     <Pressable
@@ -164,37 +169,17 @@ export function AppHeader({ onAdd }: { onAdd?: () => void }) {
   return (
     <View style={styles.websiteHeader}>
       <View style={[styles.row, { justifyContent: "space-between" }]}>
-        <View style={{ flex: 1 }}>
-          <Text style={[styles.websiteTitle, { color: colors.green }]}>Ombor</Text>
-          <Text style={styles.websiteSubtitle} numberOfLines={1}>
-            {store.storeName}
-          </Text>
+        <View style={[styles.row, { flex: 1 }]}>
+          <View style={{ width: 40, height: 40, borderRadius: 13, backgroundColor: colors.greenSoft, alignItems: "center", justifyContent: "center" }}>
+            <Ionicons name="cube-outline" size={21} color={colors.green} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.websiteSubtitle, { textTransform: "uppercase", letterSpacing: 1, fontWeight: "800" }]}>Ombor boshqaruvi</Text>
+            <Text style={styles.websiteTitle}>Ombor</Text>
+          </View>
         </View>
-        {onAdd && (
-          <IconButton icon="add" label={a.t("add")} tone="primary" onPress={onAdd} />
-        )}
-        <View
-          style={{
-            width: 42,
-            height: 42,
-            borderRadius: 14,
-            backgroundColor: colors.greenSoft,
-            alignItems: "center",
-            justifyContent: "center",
-          }}
-        >
-          <Text style={{ color: colors.green, fontWeight: "800" }}>
-            {initials(user.fname, user.lname)}
-          </Text>
-        </View>
-      </View>
-      <View>
-        <Text style={{ color: colors.ink, fontWeight: "700" }} numberOfLines={1}>
-          {user.fname} {user.lname}
-        </Text>
-        <Text style={styles.websiteSubtitle}>
-          {a.t(roleTranslationKey(store.storeRole))}
-        </Text>
+        {onAdd && <IconButton icon="add" label={a.t("add")} onPress={onAdd} />}
+        <View style={[styles.connectionChip, { backgroundColor: "transparent", borderWidth: 1, borderColor: colors.line }]}><View style={[styles.connectionDot, { backgroundColor: colors.muted }]} /><Text style={[styles.connectionText, { color: colors.muted }]}>API manzili sozlanmagan</Text></View>
       </View>
     </View>
   );
@@ -233,7 +218,7 @@ export function Button({
         {
           backgroundColor:
             tone === "secondary"
-              ? "#eaf0ff"
+              ? colors.greenSoft
               : tone === "danger"
                 ? "#fef2f2"
                 : tone === "green"
@@ -252,7 +237,7 @@ export function Button({
                 ? colors.blue
                 : tone === "danger"
                   ? colors.red
-                  : "#fff",
+                  : colors.ink,
           },
         ]}
       >
@@ -343,7 +328,7 @@ export function QuantityStepper({
           label={`${label} −`}
           disabled={value === "0"}
           onPress={() => onChange(adjustQuantity(value, -1))}
-          style={{ width: 44, height: 44, borderRadius: 12 }}
+          style={{ width: 52, height: 52, borderRadius: 14 }}
         />
         <TextInput
           accessibilityLabel={label}
@@ -352,7 +337,7 @@ export function QuantityStepper({
           keyboardType="number-pad"
           onChangeText={onChange}
           style={{
-            minWidth: 42,
+            minWidth: 52,
             height: 38,
             textAlign: "center",
             color: colors.ink,
@@ -365,7 +350,7 @@ export function QuantityStepper({
           icon="add"
           label={`${label} +`}
           onPress={() => onChange(adjustQuantity(value, 1))}
-          style={{ width: 44, height: 44, borderRadius: 12 }}
+          style={{ width: 52, height: 52, borderRadius: 14 }}
         />
       </View>
     </View>
@@ -395,7 +380,7 @@ export function Chips({
             onPress={() => onChange(v)}
             style={[
               styles.chip,
-              active && { backgroundColor: "#dbeafe", borderColor: "#93c5fd" },
+              active && { backgroundColor: colors.greenSoft, borderColor: colors.green },
             ]}
           >
             <Text

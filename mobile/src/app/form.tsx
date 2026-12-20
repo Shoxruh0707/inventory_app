@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Modal, Pressable, Switch, Text, View } from "react-native";
 import { Redirect, router, useLocalSearchParams } from "expo-router";
 import { useApp } from "../state";
 import type { Photo, Product, StockBox } from "../models";
@@ -7,6 +7,9 @@ import { productSuggestions, whole } from "../domain";
 import { unwrapData } from "../api-core";
 import { imageReferences, parseBoxComposition } from "../operation";
 import { pickPhotos, takePhoto } from "../photos";
+import { ProductDictationCard } from "../product-dictation-card";
+import { projectDictationDraft } from "../live-product-dictation";
+import { buildProductVariantInputs, MAX_PRODUCT_VARIANTS, type ProductVariantInput } from "../product-variants";
 import {
   Button,
   Card,
@@ -99,9 +102,17 @@ function ProductForm({
     landingPrice: String(p?.landingPrice ?? ""),
     boxQuantity: "1",
   });
+  const [variants, setVariants] = useState([
+    { id: 0, colour: p?.colour ?? "", material: p?.material ?? "" },
+  ]);
+  const nextVariantId = useRef(1);
+  const [sameMaterial, setSameMaterial] = useState(true);
+  const [sharedMaterial, setSharedMaterial] = useState(p?.material ?? "");
   const [seasons, setSeasons] = useState(p?.seasons ?? []);
   const [suggestionsVisible, setSuggestionsVisible] = useState(false);
+  const [typePickerVisible, setTypePickerVisible] = useState(false);
   const [stockType, setStockType] = useState("pairs");
+  const [recording, setRecording] = useState(false);
   const [inventory, setInventory] = useState<Record<string, string>>(() =>
     Object.fromEntries(
       meta.sizes.map((size) => [
@@ -117,6 +128,10 @@ function ProductForm({
   const [photos, setPhotos] = useState<Photo[]>(
     mode === "edit" ? (p?.images ?? []) : [],
   );
+  const dictationSnapshot = () => ({
+    form, variants, sameMaterial, sharedMaterial, seasons, stockType, inventory,
+  });
+  const dictationBaseline = useRef<ReturnType<typeof dictationSnapshot> | null>(null);
   const temporaryIds = useRef(new Set<string>());
   useEffect(
     () => () => {
@@ -138,7 +153,42 @@ function ProductForm({
     value: form[key],
     onChangeText: (v: string) => setForm({ ...form, [key]: v }),
   });
+  const priceField = (key: "price" | "landingPrice", label = key) => ({
+    label: a.t(label),
+    value: form[key] ? `${Math.round(Number(form[key]) / 1000)}000` : "000",
+    onChangeText: (value: string) => {
+      const digits = value.replace(/\D/g, "");
+      const thousands = digits.replace(/000$/, "");
+      setForm({ ...form, [key]: thousands ? String(Number(thousands) * 1000) : "" });
+    },
+  });
+  const updateVariant = (id: number, values: Partial<ProductVariantInput>) => {
+    setVariants((rows) => rows.map((row) => row.id === id ? { ...row, ...values } : row));
+  };
+  const applyFirstVariant = ({ colour, material }: Partial<ProductVariantInput>) => {
+    updateVariant(0, {
+      ...(colour !== undefined ? { colour } : {}),
+      ...(material !== undefined ? { material } : {}),
+    });
+    if (material !== undefined) setSharedMaterial(material);
+  };
+  const changeMaterialMode = (share: boolean) => {
+    if (share && !sharedMaterial.trim()) setSharedMaterial(variants[0].material);
+    if (!share && sharedMaterial.trim()) {
+      setVariants((rows) => rows.map((row) =>
+        row.material.trim() ? row : { ...row, material: sharedMaterial },
+      ));
+    }
+    setSameMaterial(share);
+  };
+  const variantField = (key: keyof ProductVariantInput, value: string, change: (value: string) => void) => (
+    <>
+      <Field label={a.t(key)} value={value} onChangeText={change} />
+      <Chips values={(key === "colour" ? meta.colours : meta.materials).slice(0, 12)} value={value} onChange={change} />
+    </>
+  );
   async function save() {
+    if (dictationBaseline.current) return;
     await action.run(async () => {
       const rows = meta.sizes.map((size) => ({
         size,
@@ -178,8 +228,7 @@ function ProductForm({
         if (
           !form.artNo.trim() ||
           !form.type ||
-          !form.colour.trim() ||
-          !form.material.trim() ||
+          (mode === "edit" && (!form.colour.trim() || !form.material.trim())) ||
           !seasons.length
         )
           throw new Error("required");
@@ -202,8 +251,9 @@ function ProductForm({
           name: form.name.trim(),
           type: form.type,
           seasons,
-          colour: form.colour.trim(),
-          material: form.material.trim(),
+          ...(mode === "add"
+            ? { variants: buildProductVariantInputs(variants, sameMaterial, sharedMaterial) }
+            : { colour: form.colour.trim(), material: form.material.trim() }),
           price: whole(form.price),
           landingPrice: whole(form.landingPrice),
           inventory:
@@ -293,15 +343,15 @@ function ProductForm({
       const photo = await takePhoto();
       if (photo) {
         const uploaded = await uploadPhotos([photo]);
-        setPhotos((current) => [...current, ...uploaded].slice(0, 4));
+        setPhotos((current) => [...current, ...uploaded]);
       }
     });
   const addGalleryPhotos = () =>
     void action.run(async () => {
-      const selected = await pickPhotos(4 - photos.length);
+      const selected = await pickPhotos();
       if (selected.length) {
         const uploaded = await uploadPhotos(selected);
-        setPhotos((current) => [...current, ...uploaded].slice(0, 4));
+        setPhotos((current) => [...current, ...uploaded]);
       }
     });
   const suggestions =
@@ -309,6 +359,7 @@ function ProductForm({
       ? productSuggestions(a.products, form.artNo)
       : [];
   const selectSuggestion = (product: Product) => {
+    applyFirstVariant(product);
     setForm((current) => ({
       ...current,
       artNo: product.artNo,
@@ -322,7 +373,7 @@ function ProductForm({
     setSeasons(product.seasons);
     setSuggestionsVisible(false);
   };
-  const title = a.t(
+  const title = mode === "add" ? "Yangi mahsulot" : a.t(
     (
       {
         add: "addStock",
@@ -342,8 +393,36 @@ function ProductForm({
           </Txt>
         )}
         <ErrorBox message={action.error} />
+        {mode === "add" && (
+          <ProductDictationCard
+            meta={meta}
+            onRecordingChange={(active) => {
+              dictationBaseline.current = active ? dictationSnapshot() : null;
+              setRecording(active);
+              if (active) setSuggestionsVisible(false);
+            }}
+            apply={(draft) => {
+              const projected = projectDictationDraft(
+                dictationBaseline.current ?? dictationSnapshot(), draft, meta.sizes,
+              );
+              setForm(projected.form);
+              setVariants(projected.variants);
+              nextVariantId.current = Math.max(nextVariantId.current, projected.variants.length);
+              setSameMaterial(projected.sameMaterial);
+              setSharedMaterial(projected.sharedMaterial);
+              setSeasons(projected.seasons);
+              setStockType(projected.stockType);
+              setInventory(projected.inventory);
+              setSuggestionsVisible(false);
+            }}
+          />
+        )}
+        <View pointerEvents={recording ? "none" : "auto"} style={{ gap: 16 }}>
         {isProduct && (
           <Card>
+            {mode === "add" && <>
+              <View style={[styles.row, { alignItems: "flex-start" }]}><View style={{ width: 30, height: 30, borderRadius: 10, backgroundColor: colors.greenSoft, alignItems: "center", justifyContent: "center" }}><Text style={{ color: colors.green, fontSize: 11, fontWeight: "800" }}>01</Text></View><Text style={styles.h2}>Artikul raqami</Text></View>
+            </>}
             <Field
               {...field("artNo")}
               autoCapitalize="characters"
@@ -389,11 +468,8 @@ function ProductForm({
             )}
             <Field {...field("name")} />
             <Txt muted>{a.t("type")}</Txt>
-            <Chips
-              values={meta.types ?? meta.shoeTypes ?? []}
-              value={form.type}
-              onChange={(v) => setForm({ ...form, type: v })}
-            />
+            <Pressable onPress={() => setTypePickerVisible(true)} style={[styles.input, styles.row, { justifyContent: "space-between" }]}><Text style={{ color: form.type ? colors.ink : colors.muted }}>{form.type || "Mahsulot turini tanlang"}</Text><Text style={{ color: colors.muted }}>⌄</Text></Pressable>
+            <Modal visible={typePickerVisible} transparent animationType="fade" onRequestClose={() => setTypePickerVisible(false)}><Pressable onPress={() => setTypePickerVisible(false)} style={{ flex: 1, backgroundColor: "#0008", justifyContent: "flex-end" }}><Pressable onPress={() => undefined} style={[styles.card, { borderBottomLeftRadius: 0, borderBottomRightRadius: 0, maxHeight: "70%" }]}><Text style={styles.h2}>Turi</Text>{(meta.types ?? meta.shoeTypes ?? []).map((type) => <Pressable key={type} onPress={() => { setForm({ ...form, type }); setTypePickerVisible(false); }} style={[styles.input, { backgroundColor: form.type === type ? colors.greenSoft : colors.surface }]}><Text style={{ color: colors.ink }}>{type}</Text></Pressable>)}</Pressable></Pressable></Modal>
             <Txt muted>{a.t("seasons")}</Txt>
             <Chips
               values={meta.seasons}
@@ -407,45 +483,88 @@ function ProductForm({
                 )
               }
             />
-            <Field {...field("colour")} />
-            <Chips
-              values={meta.colours.slice(0, 12)}
-              value={form.colour}
-              onChange={(v) => setForm({ ...form, colour: v })}
-            />
-            <Field {...field("material")} />
-            <Chips
-              values={meta.materials.slice(0, 12)}
-              value={form.material}
-              onChange={(v) => setForm({ ...form, material: v })}
-            />
+            {mode === "edit" && (
+              <>
+                {variantField("colour", form.colour, field("colour").onChangeText)}
+                {variantField("material", form.material, field("material").onChangeText)}
+              </>
+            )}
+          </Card>
+        )}
+        {mode === "add" && (
+          <Card>
+            <View style={[styles.row, { alignItems: "flex-start" }]}><View style={{ width: 30, height: 30, borderRadius: 10, backgroundColor: colors.greenSoft, alignItems: "center", justifyContent: "center" }}><Text style={{ color: colors.green, fontSize: 11, fontWeight: "800" }}>02</Text></View><View><Text style={styles.h2}>Variantlar</Text><Text style={styles.muted}>Har bir rang va material alohida variant hisoblanadi.</Text></View></View>
+            <View style={[styles.row, { justifyContent: "space-between", gap: 12 }]}>
+              <View style={{ flex: 1 }}><Txt>{a.t("sameMaterialForAll")}</Txt></View>
+              <Switch accessibilityLabel={a.t("sameMaterialForAll")} value={sameMaterial} onValueChange={changeMaterialMode} />
+            </View>
+            {variants.map(({ id, colour, material }) => (
+              <Card key={id}>
+                {variantField("colour", colour, (value) => updateVariant(id, { colour: value }))}
+                {!sameMaterial && variantField("material", material, (value) => updateVariant(id, { material: value }))}
+                {id !== 0 && (
+                  <Button title={a.t("removeVariant")} tone="danger"
+                    onPress={() => setVariants((rows) => rows.filter((row) => row.id !== id))} />
+                )}
+              </Card>
+            ))}
+            <View style={{ alignItems: "flex-start" }}><IconButton icon="add" label={a.t("addVariant")} disabled={variants.length >= MAX_PRODUCT_VARIANTS} onPress={() => {
+              const id = nextVariantId.current++;
+              setVariants((rows) => [...rows, { id, colour: "", material: "" }]);
+            }} style={{ width: 52, height: 52, borderRadius: 14 }} /></View>
+            {sameMaterial && variantField("material", sharedMaterial, setSharedMaterial)}
           </Card>
         )}
         {hasPrices && (
           <Card>
+            {mode === "add" && <View style={[styles.row, { alignItems: "flex-start" }]}><View style={{ width: 30, height: 30, borderRadius: 10, backgroundColor: colors.greenSoft, alignItems: "center", justifyContent: "center" }}><Text style={{ color: colors.green, fontSize: 11, fontWeight: "800" }}>03</Text></View><Text style={styles.h2}>Narxlar</Text></View>}
             {mode === "prices" && <Txt muted>{a.t("articlePrices")}</Txt>}
-            <Field {...field("price")} keyboardType="number-pad" />
+            <Field {...priceField("price")} keyboardType="number-pad" />
             <Field
-              {...field("landingPrice", "cost" as any)}
+              {...priceField("landingPrice", "cost" as any)}
               keyboardType="number-pad"
             />
           </Card>
         )}
         {hasInventory && (
           <Card>
+            {mode === "add" && <View style={[styles.row, { alignItems: "flex-start" }]}><View style={{ width: 30, height: 30, borderRadius: 10, backgroundColor: colors.greenSoft, alignItems: "center", justifyContent: "center" }}><Text style={{ color: colors.green, fontSize: 11, fontWeight: "800" }}>04</Text></View><View style={{ flex: 1 }}><Text style={styles.h2}>Boshlang‘ich qoldiq</Text><Text style={styles.muted}>Yopiq qutilar ichidagi juftlar ochiq juftlar soniga qo‘shilmaydi.</Text></View></View>}
             {mode === "add" ? (
               <>
                 <Txt muted>{a.t("stockWarning")}</Txt>
+                <Txt muted>{a.t("stockPerVariant")}</Txt>
                 <Chips
                   values={["pairs", "boxes"]}
                   value={stockType}
                   onChange={setStockType}
                 />
                 {stockType === "boxes" && (
-                  <Field
-                    {...field("boxQuantity", "boxCount" as any)}
-                    keyboardType="number-pad"
-                  />
+                  <View style={[styles.row, { gap: 8 }]}>
+                    <IconButton
+                      icon="remove"
+                      label="Qutilar sonini kamaytirish"
+                      onPress={() => setForm((current) => ({
+                        ...current,
+                        boxQuantity: String(Math.max(0, Number(current.boxQuantity || 0) - 1)),
+                      }))}
+                      style={{ width: 52, height: 52, borderRadius: 14 }}
+                    />
+                    <View style={{ flex: 1 }}>
+                      <Field
+                        {...field("boxQuantity", "boxCount" as any)}
+                        keyboardType="number-pad"
+                      />
+                    </View>
+                    <IconButton
+                      icon="add"
+                      label="Qutilar sonini oshirish"
+                      onPress={() => setForm((current) => ({
+                        ...current,
+                        boxQuantity: String(Number(current.boxQuantity || 0) + 1),
+                      }))}
+                      style={{ width: 52, height: 52, borderRadius: 14 }}
+                    />
+                  </View>
                 )}
               </>
             ) : (
@@ -572,7 +691,7 @@ function ProductForm({
                 <Button
                   title={a.t("camera")}
                   tone="secondary"
-                  disabled={action.busy || photos.length >= 4}
+                  disabled={action.busy}
                   onPress={addCameraPhoto}
                 />
               </View>
@@ -580,19 +699,20 @@ function ProductForm({
                 <Button
                   title={a.t("gallery")}
                   tone="secondary"
-                  disabled={action.busy || photos.length >= 4}
+                  disabled={action.busy}
                   onPress={addGalleryPhotos}
                 />
               </View>
             </View>
-            <Txt muted>{photos.length}/4</Txt>
+            <Txt muted>{photos.length} ta rasm tanlangan</Txt>
           </Card>
         )}
         <Button
           title={a.t(action.busy ? "loading" : "save")}
-          disabled={action.busy}
+          disabled={action.busy || recording}
           onPress={() => void save()}
         />
+        </View>
       </View>
     </Page>
   );

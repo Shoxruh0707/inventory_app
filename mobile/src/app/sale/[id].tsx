@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Redirect, router, useLocalSearchParams } from "expo-router";
 import { useApp } from "../../state";
+import { parseBoxComposition } from "../../operation";
 import {
   availableBoxes,
   availablePairSizes,
@@ -28,7 +29,8 @@ export default function SaleForm() {
   const [kind, setKind] = useState<"pair" | "box">("pair");
   const [selection, setSelection] = useState("");
   const [quantity, setQuantity] = useState("1");
-  const [price, setPrice] = useState(String(p?.price ?? ""));
+  const [pairPrice, setPairPrice] = useState(String(p?.price ?? ""));
+  const [boxPrice, setBoxPrice] = useState("");
   if (!a.session) return <Redirect href="/auth" />;
   if (!can(a.session, "sellProducts"))
     return (
@@ -51,7 +53,7 @@ export default function SaleForm() {
   const submit = () =>
     action.run(async () => {
       if (!choices.includes(selection)) throw new Error("required");
-      const body = saleBody(p, kind, selection, whole(quantity), whole(price));
+      const body = saleBody(p, kind, selection, whole(quantity), whole(kind === "box" ? boxPrice : pairPrice));
       try {
         await a.api.request("/api/inventory/sold", "POST", body);
       } catch (e) {
@@ -90,7 +92,8 @@ export default function SaleForm() {
           onChange={(v) => {
             setKind(v === "pairs" ? "pair" : "box");
             setSelection("");
-            setPrice(v === "pairs" ? String(p.price) : "");
+            setPairPrice(String(p.price));
+            setBoxPrice("");
           }}
         />
         {kind === "pair" ? (
@@ -115,15 +118,17 @@ export default function SaleForm() {
           value={quantity}
           onChangeText={setQuantity}
         />
-        <Field
-          label={a.t(kind === "pair" ? "salePrice" : "boxPrice")}
-          keyboardType="number-pad"
-          value={price}
-          onChangeText={setPrice}
-        />
+        {kind === "box" ? (() => {
+          const selectedBox = sellableBoxes.find((b) => String(b.id) === selection);
+          const pairCount = selectedBox ? Math.max(1, parseBoxComposition(selectedBox.sizeRange).length) : 1;
+          return <>
+            <Field label="Bitta juft narxi" keyboardType="number-pad" value={pairPrice} onChangeText={(value) => { setPairPrice(value); setBoxPrice(String((Number(value) || 0) * pairCount)); }} />
+            <Field label="Bitta quti narxi" keyboardType="number-pad" value={boxPrice} onChangeText={(value) => { setBoxPrice(value); setPairPrice(String(Math.round((Number(value) || 0) / pairCount))); }} />
+          </>;
+        })() : <Field label="Bitta juft narxi" keyboardType="number-pad" value={pairPrice} onChangeText={setPairPrice} />}
         <Txt>
           {a.t("total")}:{" "}
-          {a.money((Number(price) || 0) * (Number(quantity) || 0))}
+          {a.money((Number(kind === "box" ? boxPrice : pairPrice) || 0) * (Number(quantity) || 0))}
         </Txt>
         <ErrorBox message={action.error} />
         <Button
