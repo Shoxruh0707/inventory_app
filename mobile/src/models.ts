@@ -19,7 +19,7 @@ export type User = {
   lname: string;
   email: string | null;
   emailVerifiedAt: string | null;
-  phoneNumber: string;
+  phoneNumber: string | null;
   role: string;
 };
 

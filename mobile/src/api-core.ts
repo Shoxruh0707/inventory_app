@@ -73,8 +73,8 @@ export class ApiClient {
     this.storage = storage;
     this.expired = expired;
   }
-  async login(phoneNumber: string, password: string): Promise<Session> {
-    await this.request("/api/auth/login", "POST", { phoneNumber, password });
+  async login(email: string, password: string): Promise<Session> {
+    await this.request("/api/auth/login", "POST", { email, password });
     const session = await this.request<Session>("/api/auth/me");
     if (!session?.user || !session.permissions || !("store" in session))
       throw new ApiError(0, { error: "invalidResponse" });

@@ -29,20 +29,18 @@ export default function Auth() {
   const fnameRef = useRef<TextInput>(null);
   const lnameRef = useRef<TextInput>(null);
   const emailRef = useRef<TextInput>(null);
-  const phoneRef = useRef<TextInput>(null);
   const passwordRef = useRef<TextInput>(null);
   const confirmationRef = useRef<TextInput>(null);
   const [form, setForm] = useState({
     fname: "",
     lname: "",
     email: "",
-    phoneNumber: "+998",
     password: "",
     passwordConfirmation: "",
   });
   if (a.session) return <Redirect href={startupRoute(a.session)} />;
   const field = (key: keyof typeof form) => ({
-    label: a.t(key === "phoneNumber" ? "phone" : key),
+    label: a.t(key),
     value: form[key],
     onChangeText: (value: string) =>
       setForm((current) => ({ ...current, [key]: value })),
@@ -54,7 +52,6 @@ export default function Auth() {
           fname: form.fname.trim(),
           lname: form.lname.trim(),
           email: form.email.trim().toLocaleLowerCase(),
-          phoneNumber: form.phoneNumber.trim(),
           password: form.password,
           passwordConfirmation: form.passwordConfirmation,
         };
@@ -77,9 +74,9 @@ export default function Auth() {
         router.push("/verify-signup");
         return;
       }
-      if (!form.phoneNumber.trim() || !form.password)
+      if (!form.email.trim() || !form.password)
         throw new Error("required");
-      const session = await a.api.login(form.phoneNumber.trim(), form.password);
+      const session = await a.api.login(form.email.trim().toLocaleLowerCase(), form.password);
       setForm((current) => ({ ...current, password: "" }));
       a.setSession(session);
     });
@@ -178,7 +175,7 @@ export default function Auth() {
               {...field("email")}
               inputRef={emailRef}
               returnKeyType="next"
-              onSubmitEditing={() => phoneRef.current?.focus()}
+              onSubmitEditing={() => passwordRef.current?.focus()}
               keyboardType="email-address"
               autoCapitalize="none"
               autoComplete="email"
@@ -186,15 +183,6 @@ export default function Auth() {
             />
           </>
         )}
-        <Field
-          {...field("phoneNumber")}
-          inputRef={phoneRef}
-          returnKeyType="next"
-          onSubmitEditing={() => passwordRef.current?.focus()}
-          keyboardType="phone-pad"
-          autoComplete="tel"
-          autoCapitalize="none"
-        />
         <Field
           {...field("password")}
           inputRef={passwordRef}

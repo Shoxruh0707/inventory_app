@@ -75,7 +75,7 @@ function useAppState() {
   const errorText = (error: unknown) =>
     error instanceof ApiError
       ? error.status === 401
-        ? t("credentials")
+        ? t("emailOrPasswordInvalid")
         : error.status === 403
           ? t("forbidden")
           : t(error.message)

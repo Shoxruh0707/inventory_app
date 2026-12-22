@@ -48,7 +48,7 @@ export default function Settings() {
     <SafeAreaView style={{ flex: 1, backgroundColor: "#101a17" }} edges={["top", "left", "right"]}>
       <ProfilePage
         profile={{ shopName: store.storeName, role: a.t(roleTranslationKey(store.storeRole)),
-          name: `${user.fname} ${user.lname}`, phone: user.phoneNumber, email: user.email,
+          name: `${user.fname} ${user.lname}`, phone: user.phoneNumber, addPhone: a.t("phoneOptional"), email: user.email,
           logoUri, pendingRequests }}
         language={a.language}
         labels={{ edit: a.t("editStoreProfile"), members: a.t("members"), requests: a.t("joinRequests"),
@@ -64,6 +64,7 @@ export default function Settings() {
         onJoinRequests={() => router.push("/join-requests")}
         onTelegram={() => router.push("/telegram-integration")}
         onInstagram={() => router.push("/instagram-integration")}
+        onAddPhone={() => router.push("/profile-phone")}
         onLanguageChange={(value) => void action.run(() => a.setLanguage(value))}
         onLogout={() => void leave(false)}
         onLogoutAll={() => void leave(true)}

@@ -54,7 +54,7 @@ test("login loads authoritative store permissions using the newly persisted sess
     assert.equal(init.headers.Cookie, "session=authenticated");
     return Response.json({ ...payload, onboardingRequired: false, permissions });
   });
-  const session = await s.client.login("+998901234567", "test-password");
+  const session = await s.client.login("owner@example.com", "test-password");
   assert.equal(session.permissions.mutateInventory, true);
   assert.equal(session.store?.id, 1);
   assert.deepEqual(requests, ["/api/auth/login", "/api/auth/me"]);

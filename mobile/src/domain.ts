@@ -127,7 +127,7 @@ export function validateVerifiedSignup(value: {
   fname: string;
   lname: string;
   email: string;
-  phoneNumber: string;
+  phoneNumber?: string;
   password: string;
   passwordConfirmation: string;
 }) {
@@ -144,7 +144,7 @@ export function validateVerifiedSignup(value: {
     !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
   )
     throw new Error("invalidEmail");
-  if (!/^\+[1-9]\d{6,13}$/.test(value.phoneNumber.trim()))
+  if (value.phoneNumber?.trim() && !/^\+[1-9]\d{6,13}$/.test(value.phoneNumber.trim()))
     throw new Error("invalidPhone");
   validatePasswordPair(value.password, value.passwordConfirmation);
 }

@@ -18,7 +18,8 @@ type ProfilePageProps = {
     shopName: string;
     role: string;
     name: string;
-    phone: string;
+    phone: string | null;
+    addPhone?: string;
     email: string | null;
     logoUri?: string;
     pendingRequests: number | null;
@@ -44,6 +45,7 @@ type ProfilePageProps = {
   onJoinRequests?: () => void;
   onTelegram?: () => void;
   onInstagram?: () => void;
+  onAddPhone?: () => void;
   onLanguageChange?: (language: "uz" | "ru") => void;
   onLogout?: () => void;
   onLogoutAll?: () => void;
@@ -89,6 +91,7 @@ export default function ProfilePage({
   onJoinRequests,
   onTelegram,
   onInstagram,
+  onAddPhone,
   onLanguageChange,
   onLogout,
   onLogoutAll,
@@ -96,7 +99,7 @@ export default function ProfilePage({
   const [shopFirstWord = "", shopSecondWord = ""] = profile.shopName.trim().split(/\s+/);
   const ownerInfo = [
     { icon: "person-outline", text: profile.name },
-    { icon: "call-outline", text: profile.phone },
+    { icon: "call-outline", text: profile.phone || profile.addPhone || "" },
     { icon: "mail-outline", text: profile.email ?? "" },
   ] as const;
   return (
@@ -133,6 +136,12 @@ export default function ProfilePage({
           </View>
         ))}
       </View>
+      {!profile.phone && onAddPhone && <Pressable accessibilityRole="button" onPress={onAddPhone} disabled={busy}
+        style={({ pressed }) => [styles.card, styles.compactRow, pressed && styles.pressed]}>
+        <Ionicons name="call-outline" size={21} color={palette.accent} />
+        <Text style={styles.rowText}>{profile.addPhone}</Text>
+        <Ionicons name="chevron-forward" size={18} color={palette.muted} />
+      </Pressable>}
 
       {(showManagement || showTelegram) && <View style={styles.card}>
         {showManagement && <>
