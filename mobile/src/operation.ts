@@ -28,9 +28,23 @@ export function parseBoxComposition(value: string) {
   if (!parts.length || parts.some((part) => !part.trim()))
     throw new Error("sizeRange");
   return parts.flatMap((part) => {
-    const match = part.trim().match(/^(\d+)(?:x([1-9]\d*))?$/);
-    if (!match || Number(match[1]) < 33 || Number(match[1]) > 44)
+    const match = part.trim().match(/^(\d+)(?:\s*-\s*(\d+))?(?:x([1-9]\d*))?$/);
+    const start = Number(match?.[1]);
+    const end = Number(match?.[2] ?? match?.[1]);
+    if (!match || start < 33 || end > 44 || start > end)
       throw new Error("sizeRange");
-    return Array.from({ length: Number(match[2] ?? 1) }, () => match[1]);
+    const quantity = Number(match[3] ?? 1);
+    return Array.from({ length: end - start + 1 }, (_, index) =>
+      Array.from({ length: quantity }, () => String(start + index)),
+    ).flat();
   });
+}
+
+export function boxSalePrices(basis: "pair" | "box", value: string, pairCount: number) {
+  const amount = Number(value);
+  const canCalculate = /^\d+$/.test(value) && Number.isSafeInteger(amount) && pairCount > 0;
+  return {
+    pairPrice: basis === "pair" ? value : canCalculate ? String(Math.round(amount / pairCount)) : "",
+    boxPrice: basis === "box" ? value : canCalculate ? String(amount * pairCount) : "",
+  };
 }

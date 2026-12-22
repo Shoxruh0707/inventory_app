@@ -1,4 +1,5 @@
 import { cookieValue } from "./domain.ts";
+import type { Session } from "./models.ts";
 type Transport = (url: string, init: RequestInit) => Promise<Response>;
 type Storage = {
   get: () => Promise<string | null>;
@@ -71,6 +72,13 @@ export class ApiClient {
     this.fetcher = fetcher;
     this.storage = storage;
     this.expired = expired;
+  }
+  async login(phoneNumber: string, password: string): Promise<Session> {
+    await this.request("/api/auth/login", "POST", { phoneNumber, password });
+    const session = await this.request<Session>("/api/auth/me");
+    if (!session?.user || !session.permissions || !("store" in session))
+      throw new ApiError(0, { error: "invalidResponse" });
+    return session;
   }
   async request<T = ApiPayload>(
     path: string,

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {OperationGate, imageReferences, parseBoxComposition} from '../src/operation.ts';
+import {OperationGate, boxSalePrices, imageReferences, parseBoxComposition} from '../src/operation.ts';
 test('a pending mutation stays locked across screen replacement',()=>{
  const gate=new OperationGate();
  const saleScreen=()=>gate.acquire();
@@ -34,6 +34,18 @@ test("image references preserve retained and temporary order including empty", (
 
 test("box composition expands multiplicities and rejects invalid ranges", () => {
   assert.deepEqual(parseBoxComposition("38,39x2,40"), ["38", "39", "39", "40"]);
+  assert.deepEqual(parseBoxComposition("38-40x2"), ["38", "38", "39", "39", "40", "40"]);
   assert.throws(() => parseBoxComposition("38,39x0"), /sizeRange/);
   assert.throws(() => parseBoxComposition("38,,40"), /sizeRange/);
+  assert.throws(() => parseBoxComposition("40-38"), /sizeRange/);
+});
+
+test("box prices follow the selected composition and the last edited field", () => {
+  const pairCount = parseBoxComposition("38,39x2,40").length;
+  assert.deepEqual(boxSalePrices("pair", "", pairCount), { pairPrice: "", boxPrice: "" });
+  assert.deepEqual(boxSalePrices("pair", "250000", 0), { pairPrice: "250000", boxPrice: "" });
+  assert.deepEqual(boxSalePrices("pair", "250000", pairCount), { pairPrice: "250000", boxPrice: "1000000" });
+  assert.deepEqual(boxSalePrices("pair", "250000", 6), { pairPrice: "250000", boxPrice: "1500000" });
+  assert.deepEqual(boxSalePrices("box", "800000", pairCount), { pairPrice: "200000", boxPrice: "800000" });
+  assert.deepEqual(boxSalePrices("box", "", pairCount), { pairPrice: "", boxPrice: "" });
 });

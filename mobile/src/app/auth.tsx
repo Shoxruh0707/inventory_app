@@ -4,8 +4,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { Redirect, router } from "expo-router";
 import { useApp } from "../state";
 import { useAuthFlow } from "../auth-flow";
-import { validateVerifiedSignup } from "../domain";
-import type { Session } from "../models";
+import { startupRoute, validateVerifiedSignup } from "../domain";
 import {
   Button,
   Card,
@@ -41,7 +40,7 @@ export default function Auth() {
     password: "",
     passwordConfirmation: "",
   });
-  if (a.session) return <Redirect href="/" />;
+  if (a.session) return <Redirect href={startupRoute(a.session)} />;
   const field = (key: keyof typeof form) => ({
     label: a.t(key === "phoneNumber" ? "phone" : key),
     value: form[key],
@@ -80,14 +79,9 @@ export default function Auth() {
       }
       if (!form.phoneNumber.trim() || !form.password)
         throw new Error("required");
-      const session = await a.api.request<Session>(
-        "/api/auth/login",
-        "POST",
-        { phoneNumber: form.phoneNumber.trim(), password: form.password },
-      );
+      const session = await a.api.login(form.phoneNumber.trim(), form.password);
       setForm((current) => ({ ...current, password: "" }));
       a.setSession(session);
-      router.replace("/");
     });
   }
   return (

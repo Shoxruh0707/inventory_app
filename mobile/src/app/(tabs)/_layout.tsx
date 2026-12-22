@@ -38,6 +38,10 @@ export default function TabsLayout() {
         name="settings"
         options={{
           title: "Profil",
+          tabBarInactiveTintColor: "#acbab4",
+          tabBarActiveTintColor: "#5aa88a",
+          tabBarActiveBackgroundColor: "#253f35",
+          tabBarItemStyle: { borderRadius: 13, marginHorizontal: 4 },
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="person-outline" color={color} size={size} />
           ),

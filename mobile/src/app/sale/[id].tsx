@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Redirect, router, useLocalSearchParams } from "expo-router";
 import { useApp } from "../../state";
-import { parseBoxComposition } from "../../operation";
+import { boxSalePrices, parseBoxComposition } from "../../operation";
 import {
   availableBoxes,
   availablePairSizes,
@@ -29,8 +29,8 @@ export default function SaleForm() {
   const [kind, setKind] = useState<"pair" | "box">("pair");
   const [selection, setSelection] = useState("");
   const [quantity, setQuantity] = useState("1");
-  const [pairPrice, setPairPrice] = useState(String(p?.price ?? ""));
-  const [boxPrice, setBoxPrice] = useState("");
+  const [loosePairPrice, setLoosePairPrice] = useState(String(p?.price ?? ""));
+  const [boxPriceInput, setBoxPriceInput] = useState<{ basis: "pair" | "box"; value: string }>({ basis: "pair", value: "" });
   if (!a.session) return <Redirect href="/auth" />;
   if (!can(a.session, "sellProducts"))
     return (
@@ -50,10 +50,23 @@ export default function SaleForm() {
     kind === "pair"
       ? availablePairSizes(p, requestedQuantity)
       : sellableBoxes.map((b) => String(b.id));
+  const selectedBox = sellableBoxes.find((box) => String(box.id) === selection);
+  let pairCount = 0;
+  if (kind === "box" && selectedBox) {
+    try {
+      pairCount = parseBoxComposition(selectedBox.sizeRange).length;
+    } catch {
+      pairCount = 0;
+    }
+  }
+  const { pairPrice, boxPrice } = boxSalePrices(boxPriceInput.basis, boxPriceInput.value, pairCount);
+  const salePrice = kind === "box" ? boxPrice : loosePairPrice;
   const submit = () =>
     action.run(async () => {
       if (!choices.includes(selection)) throw new Error("required");
-      const body = saleBody(p, kind, selection, whole(quantity), whole(kind === "box" ? boxPrice : pairPrice));
+      if (kind === "box" && !pairCount) throw new Error("sizeRange");
+      const body = saleBody(p, kind, selection, whole(quantity), whole(salePrice),
+        kind === "box" ? whole(pairPrice) : Number(p.price));
       try {
         await a.api.request("/api/inventory/sold", "POST", body);
       } catch (e) {
@@ -92,8 +105,8 @@ export default function SaleForm() {
           onChange={(v) => {
             setKind(v === "pairs" ? "pair" : "box");
             setSelection("");
-            setPairPrice(String(p.price));
-            setBoxPrice("");
+            setLoosePairPrice(String(p.price));
+            setBoxPriceInput({ basis: "pair", value: "" });
           }}
         />
         {kind === "pair" ? (
@@ -118,23 +131,25 @@ export default function SaleForm() {
           value={quantity}
           onChangeText={setQuantity}
         />
-        {kind === "box" ? (() => {
-          const selectedBox = sellableBoxes.find((b) => String(b.id) === selection);
-          const pairCount = selectedBox ? Math.max(1, parseBoxComposition(selectedBox.sizeRange).length) : 1;
-          return <>
-            <Field label="Bitta juft narxi" keyboardType="number-pad" value={pairPrice} onChangeText={(value) => { setPairPrice(value); setBoxPrice(String((Number(value) || 0) * pairCount)); }} />
-            <Field label="Bitta quti narxi" keyboardType="number-pad" value={boxPrice} onChangeText={(value) => { setBoxPrice(value); setPairPrice(String(Math.round((Number(value) || 0) / pairCount))); }} />
-          </>;
-        })() : <Field label="Bitta juft narxi" keyboardType="number-pad" value={pairPrice} onChangeText={setPairPrice} />}
+        {kind === "box" ? (
+          <>
+            {pairCount > 0 && <Txt muted>{a.t("perBox")}: {pairCount}</Txt>}
+            {selectedBox && !pairCount && <ErrorBox message={a.t("sizeRange")} />}
+            <Field label="Bitta juft narxi" keyboardType="number-pad" value={pairPrice}
+              onChangeText={(value) => setBoxPriceInput({ basis: "pair", value: value.replace(/\D/g, "") })} />
+            <Field label="Bitta quti narxi" keyboardType="number-pad" value={boxPrice}
+              onChangeText={(value) => setBoxPriceInput({ basis: "box", value: value.replace(/\D/g, "") })} />
+          </>
+        ) : <Field label="Bitta juft narxi" keyboardType="number-pad" value={loosePairPrice} onChangeText={setLoosePairPrice} />}
         <Txt>
           {a.t("total")}:{" "}
-          {a.money((Number(kind === "box" ? boxPrice : pairPrice) || 0) * (Number(quantity) || 0))}
+          {a.money((Number(salePrice) || 0) * (Number(quantity) || 0))}
         </Txt>
         <ErrorBox message={action.error} />
         <Button
           title={a.t(action.busy ? "loading" : "sell")}
           tone="green"
-          disabled={action.busy || !selection}
+          disabled={action.busy || !choices.includes(selection) || !salePrice || (kind === "box" && (!pairCount || !pairPrice))}
           onPress={() => void submit()}
         />
       </Card>

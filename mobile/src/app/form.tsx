@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { Modal, Pressable, Switch, Text, View } from "react-native";
+import { Modal, Pressable, Switch, Text, View, type TextInput } from "react-native";
 import { Redirect, router, useLocalSearchParams } from "expo-router";
 import { useApp } from "../state";
 import type { Photo, Product, StockBox } from "../models";
-import { productSuggestions, whole } from "../domain";
+import { canCorrectStock, productSuggestions, whole } from "../domain";
 import { unwrapData } from "../api-core";
 import { imageReferences, parseBoxComposition } from "../operation";
 import { pickPhotos, takePhoto } from "../photos";
@@ -49,7 +49,7 @@ export default function FormRoute() {
       .catch((e) => action.setError(a.errorText(e)));
   }, []);
   if (!a.session) return <Redirect href="/auth" />;
-  if (!a.manager)
+  if (!a.manager || ((mode === "pairs" || mode === "boxes") && !canCorrectStock(a.session)))
     return (
       <Page title={a.t("error")} back>
         <ErrorBox message={a.t("forbidden")} />
@@ -111,6 +111,8 @@ function ProductForm({
   const [seasons, setSeasons] = useState(p?.seasons ?? []);
   const [suggestionsVisible, setSuggestionsVisible] = useState(false);
   const [typePickerVisible, setTypePickerVisible] = useState(false);
+  const sellingPriceInput = useRef<TextInput>(null);
+  const costPriceInput = useRef<TextInput>(null);
   const [stockType, setStockType] = useState("pairs");
   const [recording, setRecording] = useState(false);
   const [inventory, setInventory] = useState<Record<string, string>>(() =>
@@ -153,15 +155,26 @@ function ProductForm({
     value: form[key],
     onChangeText: (v: string) => setForm({ ...form, [key]: v }),
   });
-  const priceField = (key: "price" | "landingPrice", label = key) => ({
-    label: a.t(label),
-    value: form[key] ? `${Math.round(Number(form[key]) / 1000)}000` : "000",
-    onChangeText: (value: string) => {
-      const digits = value.replace(/\D/g, "");
-      const thousands = digits.replace(/000$/, "");
-      setForm({ ...form, [key]: thousands ? String(Number(thousands) * 1000) : "" });
-    },
-  });
+  const priceField = (key: "price" | "landingPrice", label: string = key) => {
+    const inputRef = key === "price" ? sellingPriceInput : costPriceInput;
+    const amount = Number(form[key]);
+    const suffix = String(Math.trunc(amount) % 1000).padStart(3, "0");
+    return {
+      label: a.t(label),
+      inputRef,
+      value: form[key] ? String(Math.floor(amount / 1000)) : "",
+      style: { textAlign: "right" as const },
+      onChangeText: (value: string) => {
+        const digits = value.replace(/\D/g, "");
+        setForm((current) => ({ ...current, [key]: digits ? String(Number(digits) * 1000) : "" }));
+      },
+      right: (
+        <Pressable onPress={() => inputRef.current?.focus()}>
+          <Text style={{ color: colors.muted, fontSize: 16 }}>{suffix}</Text>
+        </Pressable>
+      ),
+    };
+  };
   const updateVariant = (id: number, values: Partial<ProductVariantInput>) => {
     setVariants((rows) => rows.map((row) => row.id === id ? { ...row, ...values } : row));
   };
@@ -373,7 +386,7 @@ function ProductForm({
     setSeasons(product.seasons);
     setSuggestionsVisible(false);
   };
-  const title = mode === "add" ? "Yangi mahsulot" : a.t(
+  const title = mode === "add" && !p ? "Yangi mahsulot" : a.t(
     (
       {
         add: "addStock",
@@ -521,7 +534,7 @@ function ProductForm({
             {mode === "prices" && <Txt muted>{a.t("articlePrices")}</Txt>}
             <Field {...priceField("price")} keyboardType="number-pad" />
             <Field
-              {...priceField("landingPrice", "cost" as any)}
+              {...priceField("landingPrice", "cost")}
               keyboardType="number-pad"
             />
           </Card>

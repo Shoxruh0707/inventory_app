@@ -91,6 +91,7 @@ const fs = require("node:fs");
       ),
     };
     let membershipActive = false;
+    let loginSession = null;
     window.fetch = async (input, init = {}) => {
       const url = String(input);
       if (!url.startsWith("https://ombor.me/api")) return original(input, init);
@@ -121,10 +122,11 @@ const fs = require("node:fs");
       else if (requestPath === "/api/auth/password-reset/start")
         value = { accepted: true };
       else if (requestPath === "/api/auth/login") {
-        value = body.phoneNumber === "+998909999999" ? sellerSession : session;
+        loginSession = body.phoneNumber === "+998909999999" ? sellerSession : session;
+        value = { user: loginSession.user, store: loginSession.store };
         headers["set-cookie"] = "session=qa-login; HttpOnly; Path=/";
       } else if (requestPath === "/api/auth/me")
-        value = membershipActive ? session : noStoreSession;
+        value = loginSession ?? (membershipActive ? session : noStoreSession);
       else if (
         requestPath === "/api/store/join-requests" &&
         (init.method ?? "GET") === "POST"
@@ -221,8 +223,10 @@ const fs = require("node:fs");
             ],
           },
         };
-      else if (requestPath === "/api/auth/signout")
+      else if (requestPath === "/api/auth/signout") {
+        loginSession = null;
         return new Response(null, { status: 204 });
+      }
       else {
         status = 404;
         value = { message: `Unhandled test route ${requestPath}` };
@@ -328,9 +332,11 @@ const fs = require("node:fs");
     );
     await passwordInput.fill("qa-password");
     await page.getByRole("button", { name: "Kirish", exact: true }).last().click();
-    await page.getByText("SH-2026", { exact: true }).waitFor();
-    await page.getByText("QA Store", { exact: true }).waitFor();
-    await page.getByText("QA Owner", { exact: true }).waitFor();
+    const productCard = page.getByRole("button", { name: /Klassik tufli/ });
+    await productCard.waitFor();
+    assert.match(await productCard.innerText(), /250\s?000/);
+    await productCard.getByText("Artikul: SH-2026", { exact: true }).waitFor();
+    assert.equal(await productCard.getByText(/2 Quti/i).count(), 0);
     await page.screenshot({ path: path.join(out, "inventory-uz.png"), fullPage: true });
 
     await page.getByRole("button", { name: /Mahsulot qo/ }).click();
@@ -361,7 +367,7 @@ const fs = require("node:fs");
       { colour: "Red", material: "Zamsha" },
     ]);
     assert.deepEqual(savedProduct.inventory.filter((row) => row.quantity > 0), [{ size: "38", quantity: 1 }]);
-    await page.getByRole("button", { name: /SH-2026.*Klassik tufli/ }).last().click();
+    await page.getByRole("button", { name: /Klassik tufli/ }).last().click();
     await page.getByRole("button", { name: "Sotish", exact: true }).click();
     await page.getByRole("button", { name: "38", exact: true }).click();
     await page.getByRole("button", { name: "Sotish", exact: true }).click();
@@ -386,7 +392,7 @@ const fs = require("node:fs");
     await page.getByLabel("Telefon raqami", { exact: true }).last().fill("+998909999999");
     await page.getByLabel("Parol", { exact: true }).last().fill("qa-password");
     await page.getByRole("button", { name: "Kirish", exact: true }).last().click();
-    await page.getByRole("button", { name: /SH-2026.*Klassik tufli/ }).last().click();
+    await page.getByRole("button", { name: /Klassik tufli/ }).last().click();
     await page.waitForURL(/\/product\//);
     const visibleSensitiveControls = await page.evaluate(() =>
       Array.from(document.querySelectorAll("[role=button], div[dir=auto]"))

@@ -4,8 +4,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { router, useFocusEffect } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useApp } from "../../state";
-import { can, groupInventoryByArticle } from "../../domain";
-import { Button, colors, ErrorBox, Loading, Photo, styles, Txt } from "../../ui";
+import { groupInventoryByArticle } from "../../domain";
+import { Button, colors, ErrorBox, Loading, Photo, styles } from "../../ui";
 
 export default function Inventory() {
   const a = useApp();
@@ -49,10 +49,14 @@ export default function Inventory() {
         ListEmptyComponent={loading ? <Loading /> : <View style={styles.websiteEmpty}><View style={styles.websiteEmptyIcon}><Ionicons name="cube-outline" size={26} color={colors.green} /></View><View style={styles.connectionChip}><View style={[styles.connectionDot, { backgroundColor: colors.green }]} /><Text style={styles.connectionText}>API ulanishini kutmoqda</Text></View><Text style={styles.websiteEmptyTitle}>{query ? a.t("noResults") : "Mahsulotlar hali yuklanmadi"}</Text><Text style={styles.websiteEmptyText}>{a.t("emptyHint")}</Text>{!query && <Button title="Mahsulot qo'shish" onPress={() => router.push("/form?mode=add")} />}<Text style={styles.websiteSubtitle}>Backend ulanishi kerak</Text></View>}
         renderItem={({ item: group }) => {
           const first = group.products[0];
-          const boxes = group.products.reduce((total, product) => total + (product.boxStock ?? []).reduce((sum, box) => sum + Number(box.quantity), 0), 0);
           return <Pressable accessibilityRole="button" onPress={() => router.push(`/product/${first.variantId}`)}>
-            <View style={[styles.card, { padding: 13, borderRadius: 16, gap: 10 }]}>
-              <View style={styles.row}><Photo path={first.images?.[0]?.path} /><View style={{ flex: 1, gap: 5 }}><Text style={styles.h2}>{group.artNo}</Text><Txt muted>{boxes} {a.t("boxes")}</Txt></View><Text style={{ fontSize: 24, color: "#66736b" }}>›</Text></View>
+            <View style={[styles.card, styles.row, { padding: 13, borderRadius: 16, gap: 12 }]}>
+              <Photo path={first.images?.[0]?.path} />
+              <View style={{ flex: 1, gap: 5 }}>
+                <Text style={styles.muted}>{a.t("artNo")}: {group.artNo}</Text>
+                <Text style={styles.h2}>{first.name}</Text>
+                <Text style={{ color: colors.green, fontSize: 17, fontWeight: "800" }}>{a.money(first.price)}</Text>
+              </View>
             </View>
           </Pressable>;
         }}

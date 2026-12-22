@@ -9,10 +9,14 @@ export function can(
   session: Session | null,
   permission: keyof PermissionSet,
 ) {
-  return session?.permissions[permission] === true;
+  return session?.permissions?.[permission] === true;
 }
 export function canManage(session: Session | null) {
   return can(session, "mutateInventory");
+}
+export function canCorrectStock(session: Session | null) {
+  const role = session?.store?.storeRole;
+  return canManage(session) && (role === "owner" || role === "manager");
 }
 export function startupRoute(
   session: Session | null,

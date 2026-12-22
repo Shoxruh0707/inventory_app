@@ -33,6 +33,32 @@ test("persist login cookie, send on following request, accept empty signout", as
   await s.client.request("/api/auth/signout", "POST");
   assert.equal(s.cookie(), null);
 });
+test("login loads authoritative store permissions using the newly persisted session cookie", async () => {
+  const payload = {
+    user: { id: 7, fname: "QA", lname: "Owner", phoneNumber: "+998901234567", email: null, emailVerifiedAt: null, role: "admin" },
+    store: { id: 1, storeName: "QA Store", storeRole: "owner", storeImage: null, description: null, telegramName: null, telegramLink: null, telegramId: null, instagram: null },
+  };
+  const permissions = {
+    viewStore: true, viewInventory: true, sellProducts: true, viewLandingPrice: true,
+    mutateInventory: true, viewAllSales: true, editStore: true, manageSellers: true,
+    manageManagers: true, regenerateEntryCode: true,
+  };
+  const requests: string[] = [];
+  const s = setup(async (url, init) => {
+    requests.push(new URL(url).pathname);
+    if (url.endsWith("/login")) {
+      assert.equal(init.method, "POST");
+      return Response.json(payload, { headers: { "set-cookie": "session=authenticated; HttpOnly; Path=/" } });
+    }
+    assert.equal(url, "https://example.com/api/auth/me");
+    assert.equal(init.headers.Cookie, "session=authenticated");
+    return Response.json({ ...payload, onboardingRequired: false, permissions });
+  });
+  const session = await s.client.login("+998901234567", "test-password");
+  assert.equal(session.permissions.mutateInventory, true);
+  assert.equal(session.store?.id, 1);
+  assert.deepEqual(requests, ["/api/auth/login", "/api/auth/me"]);
+});
 test("preserves structured box confirmation and does not retry writes", async () => {
   let calls = 0;
   const s = setup(async () => {

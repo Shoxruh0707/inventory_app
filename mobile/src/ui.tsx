@@ -401,10 +401,12 @@ export function Page({
   title,
   children,
   back = false,
+  footer,
 }: {
   title: string;
   children: React.ReactNode;
   back?: boolean;
+  footer?: React.ReactNode;
 }) {
   const { t } = useApp();
   const scrollRef = useRef<NativeScrollView>(null);
@@ -434,7 +436,7 @@ export function Page({
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag"
             automaticallyAdjustKeyboardInsets={Platform.OS === "ios"}
-            contentContainerStyle={styles.content}
+            contentContainerStyle={[styles.content, footer ? { paddingBottom: 16 } : undefined]}
           >
             <View ref={contentRef} style={{ gap: 14 }}>
               {back && (
@@ -448,6 +450,11 @@ export function Page({
               {children}
             </View>
           </ScrollView>
+          {footer && (
+            <SafeAreaView edges={["bottom"]} style={{ backgroundColor: colors.bg, borderTopWidth: 1, borderTopColor: colors.line }}>
+              <View style={{ paddingHorizontal: 16, paddingTop: 10, paddingBottom: 10 }}>{footer}</View>
+            </SafeAreaView>
+          )}
         </KeyboardAvoidingView>
       </FocusScrollContext.Provider>
     </SafeAreaView>
