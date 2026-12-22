@@ -171,18 +171,19 @@ export default function Auth() {
               onSubmitEditing={() => emailRef.current?.focus()}
               maxLength={20}
             />
-            <Field
-              {...field("email")}
-              inputRef={emailRef}
-              returnKeyType="next"
-              onSubmitEditing={() => passwordRef.current?.focus()}
-              keyboardType="email-address"
-              autoCapitalize="none"
-              autoComplete="email"
-              maxLength={254}
-            />
           </>
         )}
+        <Field
+          {...field("email")}
+          inputRef={emailRef}
+          returnKeyType="next"
+          onSubmitEditing={() => passwordRef.current?.focus()}
+          keyboardType="email-address"
+          autoCapitalize="none"
+          autoCorrect={false}
+          autoComplete="email"
+          maxLength={254}
+        />
         <Field
           {...field("password")}
           inputRef={passwordRef}
