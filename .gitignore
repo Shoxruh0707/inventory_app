@@ -7,3 +7,5 @@ artifacts/
 !.env.example
 **/.superpowers/
 /mobile/App.tsx
+# Local-only visual references; production frontend is mobile/.
+/design-reference/

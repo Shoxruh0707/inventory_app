@@ -4,7 +4,7 @@
 
 Complete the existing Expo/React Native shoe-store application as the production Android client for `https://ombor.me`. The application is for store owners, managers, and sellers who need to authenticate, join or create one store, manage inventory according to their permissions, record and review sales, and manage store membership. The finished result must be a tested, installable, release-signed APK rather than a visual prototype.
 
-The `inventory-management-system-redesign` project is a visual reference only. The existing `mobile` application remains the implementation base because it already contains Expo Router navigation, secure storage, cookie-aware API code, product and stock screens, photo handling, localization, and unit tests.
+The local `design-reference/inventory-management-system-redesign` project is a visual reference only and is intentionally ignored by Git. The existing `mobile` application remains the implementation base because it already contains Expo Router navigation, secure storage, cookie-aware API code, product and stock screens, photo handling, localization, and unit tests.
 
 ## Goals
 

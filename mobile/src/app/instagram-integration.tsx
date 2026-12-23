@@ -75,7 +75,9 @@ function InstagramSettings() {
     void run(async () => {
       const response = unwrapData(await api.request<Response<{ authorizationUrl: string }>>(`${path}/connect`, "POST", account ? { accountId: account.id } : {}));
       const url = new URL(response.authorizationUrl);
-      if (url.origin !== "https://www.instagram.com" || url.pathname !== "/oauth/authorize") throw new Error("instagramInvalidLink");
+      const legacyInstagramLogin = url.origin === "https://www.instagram.com" && url.pathname === "/oauth/authorize";
+      const unifiedLogin = url.origin === "https://www.facebook.com" && url.pathname === "/dialog/oauth" && url.searchParams.has("config_id");
+      if (!legacyInstagramLogin && !unifiedLogin) throw new Error("instagramInvalidLink");
       await load();
       await Linking.openURL(url.href);
     });
