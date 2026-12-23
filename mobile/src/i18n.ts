@@ -287,6 +287,8 @@ export const messages = {
   cancelled: ["Bekor qilingan", "Отменено"],
   addStock: ["Kirim qo‘shish", "Добавить поступление"],
   variants: ["Variantlar", "Варианты"],
+  publishOnSocial: ["Telegram va Instagramda e'lon qilish", "Опубликовать в Telegram и Instagram"],
+  publishOnSocialHint: ["Yoqilgan bo‘lsa, mahsulot ulangan ijtimoiy tarmoqlarga yuboriladi.", "Если включено, товар будет отправлен в подключенные соцсети."],
   addVariant: ["Variant qo‘shish", "Добавить вариант"],
   removeVariant: ["Variantni olib tashlash", "Убрать вариант"],
   sameMaterialForAll: ["Barcha variantlar uchun bir xil material", "Один материал для всех вариантов"],

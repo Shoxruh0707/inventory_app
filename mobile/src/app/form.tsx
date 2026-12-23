@@ -108,6 +108,7 @@ function ProductForm({
   const nextVariantId = useRef(1);
   const [sameMaterial, setSameMaterial] = useState(true);
   const [sharedMaterial, setSharedMaterial] = useState(p?.material ?? "");
+  const [publishToSocial, setPublishToSocial] = useState(true);
   const [seasons, setSeasons] = useState(p?.seasons ?? []);
   const [suggestionsVisible, setSuggestionsVisible] = useState(false);
   const [typePickerVisible, setTypePickerVisible] = useState(false);
@@ -276,6 +277,7 @@ function ProductForm({
           boxQuantity,
           price_unit: "units",
           images: imageReferences(photos),
+          ...(mode === "add" ? { publish: publishToSocial } : {}),
           ...(p && mode === "edit" ? { variantId: p.variantId } : {}),
         };
         await a.api.request(
@@ -718,6 +720,21 @@ function ProductForm({
               </View>
             </View>
             <Txt muted>{photos.length} ta rasm tanlangan</Txt>
+          </Card>
+        )}
+        {mode === "add" && (
+          <Card>
+            <View style={[styles.row, { alignItems: "center", justifyContent: "space-between" }]}>
+              <View style={{ flex: 1, paddingRight: 12 }}>
+                <Text style={styles.h2}>{a.t("publishOnSocial")}</Text>
+                <Txt muted>{a.t("publishOnSocialHint")}</Txt>
+              </View>
+              <Switch
+                accessibilityLabel={a.t("publishOnSocial")}
+                value={publishToSocial}
+                onValueChange={setPublishToSocial}
+              />
+            </View>
           </Card>
         )}
         <Button

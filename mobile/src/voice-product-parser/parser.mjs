@@ -9,9 +9,13 @@ export const colours = {
 };
 export const materials = {
   zamush: 'Suede', zamuş: 'Suede', zamsh: 'Suede', suede: 'Suede', "ko'ja": 'Leather', koja: 'Leather', köja: 'Leather',
-  zamsha: 'Suede', zamuj: 'Suede', charm: 'Leather', leather: 'Leather', "sun'iy charm": 'Synthetic Leather',
+  zamsha: 'Zamuj', zamuj: 'Zamuj', charm: 'Leather', leather: 'Leather', "sun'iy charm": 'Synthetic Leather',
   ekocharm: 'Synthetic Leather', mato: 'Textile', tekstil: 'Textile', lak: 'Patent Leather',
 };
+materials.zamush = 'Zamuj';
+materials['zamuş'] = 'Zamuj';
+materials.zamsh = 'Zamuj';
+materials.suede = 'Zamuj';
 export const types = { tufli: 'Tufli', krossovka: 'Krossovka', krasovka: 'Krossovka', etik: 'Etik', sandal: 'Sandal', botinka: 'Botinka', tapochka: 'Tapochka', tapichka: 'Tapochka', makasima: 'Makasima' };
 const seasons = { bahor: 'Spring', kuz: 'Autumn', köz: 'Autumn', yoz: 'Summer', qish: 'Winter', qiş: 'Winter', spring: 'Spring', autumn: 'Autumn', summer: 'Summer', winter: 'Winter' };
 const alternatives = dictionary => Object.keys(dictionary).sort((a, b) => b.length - a.length).join('|');

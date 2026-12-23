@@ -75,7 +75,7 @@ test("fills explicit variants and shared pair stock from the speech project's la
   });
   assert.deepEqual(draft.variants, [
     { colour: "Qora", material: "Кожа" },
-    { colour: "Red", material: "Suede" },
+    { colour: "Red", material: "Zamuj" },
   ]);
   assert.deepEqual(draft.seasons, ["Лето"]);
   assert.deepEqual(draft.inventory, { "36": "1", "38": "2", "39": "1" });
