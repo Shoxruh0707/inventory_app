@@ -46,9 +46,16 @@ export default function SaleForm() {
     );
   const requestedQuantity = /^\d+$/.test(quantity) ? Number(quantity) : 1;
   const sellableBoxes = availableBoxes(p, requestedQuantity);
+  const boxPairSizes = [...new Set(
+    p.boxStock
+      .filter((box) => Number(box.quantity) > 0)
+      .flatMap((box) => {
+        try { return parseBoxComposition(box.sizeRange); } catch { return []; }
+      }),
+  )];
   const choices =
     kind === "pair"
-      ? availablePairSizes(p, requestedQuantity)
+      ? [...new Set([...availablePairSizes(p, requestedQuantity), ...boxPairSizes])]
       : sellableBoxes.map((b) => String(b.id));
   const selectedBox = sellableBoxes.find((box) => String(box.id) === selection);
   let pairCount = 0;
