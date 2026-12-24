@@ -13,8 +13,6 @@ export default function EditStore() {
   const [storeName, setStoreName] = useState(store?.storeName ?? "");
   const [description, setDescription] = useState(store?.description ?? "");
   const [telegramName, setTelegramName] = useState(store?.telegramName ?? "");
-  const [telegramLink, setTelegramLink] = useState(store?.telegramLink ?? "");
-  const [telegramId, setTelegramId] = useState(store?.telegramId ?? "");
   const [instagram, setInstagram] = useState(store?.instagram ?? "");
   const [photo, setPhoto] = useState<PhotoType | null>(null);
   if (!store || !can(a.session, "editStore"))
@@ -25,8 +23,6 @@ export default function EditStore() {
       storeName: storeName.trim(),
       description: description.trim() || null,
       telegramName: telegramName.trim() || null,
-      telegramLink: telegramLink.trim() || null,
-      telegramId: telegramId.trim() || null,
       instagram: instagram.trim() || null,
       ...(photo ? { storeImage: { name: photo.name, type: photo.type, data: photo.data } } : {}),
     });
@@ -49,8 +45,6 @@ export default function EditStore() {
         <Field label={a.t("storeName")} value={storeName} onChangeText={setStoreName} maxLength={50} />
         <Field label={a.t("description")} value={description} onChangeText={setDescription} multiline />
         <Field label={a.t("telegramName")} value={telegramName} onChangeText={setTelegramName} autoCapitalize="none" />
-        <Field label={a.t("telegramLink")} value={telegramLink} onChangeText={setTelegramLink} autoCapitalize="none" keyboardType="url" />
-        <Field label={a.t("telegramId")} value={telegramId} onChangeText={setTelegramId} autoCapitalize="none" />
         <Field label={a.t("instagram")} value={instagram} onChangeText={setInstagram} autoCapitalize="none" />
       </Card>
       {action.error ? <ErrorBox message={action.error} /> : null}

@@ -124,7 +124,7 @@ export const messages = {
   accept: ["Qabul qilish", "Принять"],
   reject: ["Rad etish", "Отклонить"],
   storeDescription: ["Do‘kon haqida (ixtiyoriy)", "Описание магазина (необязательно)"],
-  telegramName: ["Telegram nomi (ixtiyoriy)", "Имя в Telegram (необязательно)"],
+  telegramName: ["Telegram username (ixtiyoriy)", "Имя пользователя Telegram (необязательно)"],
   telegramLink: ["Telegram havolasi (ixtiyoriy)", "Ссылка Telegram (необязательно)"],
   instagram: ["Instagram (ixtiyoriy)", "Instagram (необязательно)"],
   createAndContinue: ["Yaratish va davom etish", "Создать и продолжить"],
