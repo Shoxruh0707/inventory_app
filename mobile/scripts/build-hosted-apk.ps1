@@ -35,6 +35,7 @@ $settings = @{
     NODE_ENV = 'production'
     EXPO_PUBLIC_API_ORIGIN = 'https://ombor.me'
     OMBOR_RELEASE_PASSWORD = [System.Net.NetworkCredential]::new('', $password).Password
+    OMBOR_TINYASR_ARTIFACTS = (Join-Path $mobile '.tools\tinyasr-f23187c\artifacts')
 }
 Push-Location $mobile
 try {
@@ -43,6 +44,8 @@ try {
         [Environment]::SetEnvironmentVariable($key, $settings[$key], 'Process')
     }
     [Environment]::SetEnvironmentVariable('OMBOR_LAN_BUILD', $null, 'Process')
+    & (Join-Path $PSScriptRoot 'prepare-tinyasr-artifacts.ps1')
+    if ($LASTEXITCODE -ne 0) { throw 'TinyASR artifact preparation failed.' }
     & .\node_modules\.bin\expo.cmd prebuild --platform android --no-install
     if ($LASTEXITCODE -ne 0) { throw 'Expo Android prebuild failed.' }
     & (Join-Path $PSScriptRoot 'configure-android-release.ps1')
@@ -57,6 +60,16 @@ try {
         if ($LASTEXITCODE -ne 0 -or $metadata -notmatch "package: name='me\.ombor\.mobile' versionCode='$newVersionCode'") {
             throw "Built APK metadata does not match package me.ombor.mobile versionCode $newVersionCode."
         }
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        $archive = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path $apk))
+        try {
+            $entries = @($archive.Entries | ForEach-Object FullName)
+            foreach ($entry in @('assets/uz.tzf.gzip','assets/silero_vad.onnx.gzip','assets/tinyasr-LICENSE.txt','lib/arm64-v8a/libtinyasr.so')) {
+                if ($entry -notin $entries) { throw "APK is missing TinyASR entry $entry." }
+            }
+            $voskEntries = @($entries | Where-Object { $_ -match '(?i)vosk|uzbek-model-assets' })
+            if ($voskEntries.Count -gt 0) { throw "APK unexpectedly contains Vosk files: $($voskEntries -join ', ')" }
+        } finally { $archive.Dispose() }
         $bundle = [System.IO.File]::ReadAllBytes((Resolve-Path 'app\build\generated\assets\react\release\index.android.bundle'))
         if (-not [System.Text.Encoding]::ASCII.GetString($bundle).Contains('https://ombor.me')) {
             throw 'The APK bundle does not target https://ombor.me.'

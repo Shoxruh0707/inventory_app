@@ -8,7 +8,7 @@ const values: Record<string, number> = {
   nol: 0, bir: 1, ikki: 2, uch: 3, "to'rt": 4, besh: 5, olti: 6,
   yetti: 7, sakkiz: 8, "to'qqiz": 9, "o'n": 10, yigirma: 20, "o'ttiz": 30,
   qirq: 40, ellik: 50, oltmish: 60, yetmish: 70, sakson: 80, "to'qson": 90,
-  // Common spellings emitted by the small offline Uzbek Vosk model.
+  // Common spellings emitted by the offline Uzbek speech recognizer.
   tort: 4, toqqiz: 9, on: 10, ottiz: 30, toqson: 90,
 };
 const units = Object.keys(values).slice(1, 10).join("|");

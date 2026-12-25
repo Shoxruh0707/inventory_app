@@ -1,6 +1,6 @@
 # Android release build
 
-The release APK is built locally with a dedicated non-debug signing key. The generated `android` project, signing material, and local JDK are ignored by source control.
+The release APK is built locally with a dedicated non-debug signing key and TinyASR only. The generated `android` project, signing material, local JDK, and pinned TinyASR build artifacts are ignored by source control. The Android module refuses to build unless the verified TinyASR assets and native library are supplied.
 
 ## Prerequisites
 
@@ -20,9 +20,11 @@ For the hosted API release, run this from `E:\AdminShoeStoreApp\mobile`:
 powershell.exe -ExecutionPolicy Bypass -File .\scripts\build-hosted-apk.ps1
 ```
 
-The script increments `android.versionCode`, builds with the existing release
-signing key, verifies the APK signature, package, and `https://ombor.me` API
-origin, then replaces `E:\AdminShoeStoreApp\artifacts\Ombor-latest.apk`.
+The script prepares the pinned TinyASR model and native library, increments
+`android.versionCode`, builds with the existing release signing key, verifies
+the APK signature, package, TinyASR entries, absence of Vosk files, and
+`https://ombor.me` API origin, then replaces
+`E:\AdminShoeStoreApp\artifacts\Ombor-latest.apk`.
 Keep the release keystore: Android can upgrade the installed app only when later
 builds use the same signing key.
 
