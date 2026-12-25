@@ -14,6 +14,18 @@ The local password is stored in `.signing\password.clixml` using Windows DPAPI. 
 
 ## Build
 
+For the hosted API release, run this from `E:\AdminShoeStoreApp\mobile`:
+
+```powershell
+powershell.exe -ExecutionPolicy Bypass -File .\scripts\build-hosted-apk.ps1
+```
+
+The script increments `android.versionCode`, builds with the existing release
+signing key, verifies the APK signature, package, and `https://ombor.me` API
+origin, then replaces `E:\AdminShoeStoreApp\artifacts\Ombor-latest.apk`.
+Keep the release keystore: Android can upgrade the installed app only when later
+builds use the same signing key.
+
 The native project is generated and ignored. From `E:\AdminShoeStoreApp\mobile`, regenerate it and immediately apply the tracked release patch:
 
 ```powershell
