@@ -401,6 +401,17 @@ export const messages = {
     "Saqlanmagan o‘zgarishlar yo‘qoladi.",
     "Несохранённые изменения будут потеряны.",
   ],
+  orders: ["Buyurtmalar", "Заказы"],
+  allOrders: ["Barchasi", "Все"],
+  order_pending: ["Kutilmoqda", "Ожидает"],
+  order_confirmed: ["Tasdiqlangan", "Подтверждён"],
+  order_rejected: ["Rad etilgan", "Отклонён"],
+  orders_empty: ["Bu bo‘limda buyurtmalar yo‘q.", "В этом разделе пока нет заказов."],
+  order_total: ["Jami", "Итого"],
+  order_location: ["Lokatsiya", "Местоположение"],
+  order_received: ["Qabul qilindi", "Получен"],
+  order_confirm: ["Tasdiqlash", "Подтвердить"],
+  order_reject: ["Rad etish", "Отклонить"],
 } as const;
 export type Key = keyof typeof messages;
 export function translate(language: Language, key: string) {

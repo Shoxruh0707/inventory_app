@@ -128,3 +128,29 @@ export type Sale = {
   soldBy: string;
   imagePath: string | null;
 };
+export type TelegramOrder = {
+  id: number;
+  customerName: string;
+  phoneNumber: string;
+  latitude: number;
+  longitude: number;
+  status: "pending" | "confirmed" | "rejected";
+  total: number;
+  handledBy: number | null;
+  handledAt: string | null;
+  createdAt: string;
+  items: TelegramOrderItem[];
+};
+export type TelegramOrderItem = {
+  orderId: number;
+  productId: number;
+  variantId: number;
+  artNo: string;
+  name: string;
+  colour: string;
+  material: string;
+  size: string;
+  quantity: number;
+  unitPrice: number;
+  lineTotal: number;
+};
