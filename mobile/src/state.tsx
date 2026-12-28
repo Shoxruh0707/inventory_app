@@ -13,18 +13,27 @@ import { ApiClient, ApiError } from "./api-core";
 import { canManage } from "./domain";
 import { translate, money, type Language } from "./i18n";
 import type { Session, Product, Meta } from "./models";
-export const ORIGIN = process.env.EXPO_PUBLIC_API_ORIGIN ?? "https://ombor.me";
-// Web previews intentionally keep credentials in memory. Installed apps use OS secure storage.
+export const ORIGIN = Platform.OS === "web"
+  ? (process.env.EXPO_PUBLIC_API_ORIGIN ?? "")
+  : (process.env.EXPO_PUBLIC_API_ORIGIN ?? "https://ombor.me");
+// Web uses the browser's HTTP-only session cookie. Installed apps use OS secure storage.
 const memory = new Map<string, string>();
 const storage = {
-  get: async (k: string) =>
-    Platform.OS === "web"
-      ? (memory.get(k) ?? null)
-      : SecureStore.getItemAsync(k),
+  get: async (k: string) => {
+    if (Platform.OS !== "web") return SecureStore.getItemAsync(k);
+    if (k === "ombor-session") return null; // Safari keeps the HTTP-only session cookie.
+    try { return globalThis.localStorage?.getItem(k) ?? memory.get(k) ?? null; }
+    catch { return memory.get(k) ?? null; }
+  },
   set: async (k: string, v: string | null) => {
     if (Platform.OS === "web") {
+      if (k === "ombor-session") return; // Never copy the session cookie into JavaScript storage.
       if (v === null) memory.delete(k);
       else memory.set(k, v);
+      try {
+        if (v === null) globalThis.localStorage?.removeItem(k);
+        else globalThis.localStorage?.setItem(k, v);
+      } catch { /* The UI still works when browser storage is restricted. */ }
       return;
     }
     if (v === null) await SecureStore.deleteItemAsync(k);
@@ -68,6 +77,7 @@ function useAppState() {
         },
         // eslint-disable-next-line react-hooks/refs -- stored callback, never invoked by the constructor
         clearSession,
+        Platform.OS === "web",
       ),
     [],
   );
@@ -92,7 +102,7 @@ function useAppState() {
       const lang = await storage.get("ombor-language");
       setBootError("");
       if (lang === "ru" || lang === "uz") setLang(lang);
-      if (await storage.get("ombor-session")) await refreshSession();
+      if (Platform.OS === "web" || await storage.get("ombor-session")) await refreshSession();
     } catch (e) {
       if (!(e instanceof ApiError && e.status === 401))
         setBootError(errorText(e));
@@ -107,7 +117,7 @@ function useAppState() {
       .then(async (lang) => {
         if (!active) return;
         if (lang === "ru" || lang === "uz") setLang(lang);
-        if (await storage.get("ombor-session")) {
+        if (Platform.OS === "web" || await storage.get("ombor-session")) {
           const restored = await api.request<Session>("/api/auth/me");
           if (active) setSession(restored);
         }

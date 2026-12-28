@@ -59,6 +59,29 @@ test("login loads authoritative store permissions using the newly persisted sess
   assert.equal(session.store?.id, 1);
   assert.deepEqual(requests, ["/api/auth/login", "/api/auth/me"]);
 });
+test("browser login uses the same-origin HTTP-only cookie without exposing it to JavaScript", async () => {
+  const requests: { url: string; init: RequestInit }[] = [];
+  let stored: string | null = null;
+  const payload = {
+    user: { id: 8, fname: "Web", lname: "Owner", phoneNumber: null, email: "web@example.com", emailVerifiedAt: "today", role: "admin" },
+    store: { id: 1, storeName: "Web Store", storeRole: "owner", storeImage: null, description: null, telegramName: null, telegramLink: null, telegramId: null, instagram: null },
+    onboardingRequired: false,
+    permissions: { viewStore: true, viewInventory: true, sellProducts: true, viewLandingPrice: true, mutateInventory: true, viewAllSales: true, editStore: true, manageSellers: true, manageManagers: true, regenerateEntryCode: true },
+  };
+  const client = new ApiClient("", async (url, init) => {
+    requests.push({ url, init });
+    if (url.endsWith("/login")) return new Response("{}", { headers: { "set-cookie": "session=browser-secret; HttpOnly; SameSite=Lax; Path=/" } });
+    return Response.json(payload);
+  }, { get: async () => stored, set: async value => { stored = value; } }, () => {}, true);
+  const session = await client.login("web@example.com", "password");
+  assert.equal(session.store?.storeName, "Web Store");
+  assert.equal(stored, null);
+  assert.deepEqual(requests.map(({ url }) => url), ["/api/auth/login", "/api/auth/me"]);
+  for (const { init } of requests) {
+    assert.equal(init.credentials, "include");
+    assert.equal((init.headers as Record<string, string>).Cookie, undefined);
+  }
+});
 test("preserves structured box confirmation and does not retry writes", async () => {
   let calls = 0;
   const s = setup(async () => {

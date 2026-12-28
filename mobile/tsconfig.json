@@ -4,5 +4,6 @@
     "strict": true,
     "allowImportingTsExtensions": true,
     "types": ["react", "node"]
-  }
+  },
+  "exclude": ["dist", "node_modules", "android", "ios"]
 }

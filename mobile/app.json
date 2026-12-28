@@ -32,7 +32,14 @@
       "package": "me.ombor.mobile"
     },
     "web": {
-      "favicon": "./assets/favicon.png"
+      "favicon": "./assets/favicon.png",
+      "output": "single",
+      "name": "Ombor",
+      "shortName": "Ombor",
+      "startUrl": "/",
+      "display": "standalone",
+      "themeColor": "#101a17",
+      "backgroundColor": "#101a17"
     },
     "plugins": [
       "expo-router",
