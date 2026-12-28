@@ -43,7 +43,6 @@ try {
         $previous[$key] = [Environment]::GetEnvironmentVariable($key, 'Process')
         [Environment]::SetEnvironmentVariable($key, $settings[$key], 'Process')
     }
-    [Environment]::SetEnvironmentVariable('OMBOR_LAN_BUILD', $null, 'Process')
     & (Join-Path $PSScriptRoot 'prepare-tinyasr-artifacts.ps1')
     if ($LASTEXITCODE -ne 0) { throw 'TinyASR artifact preparation failed.' }
     & .\node_modules\.bin\expo.cmd prebuild --platform android --no-install
