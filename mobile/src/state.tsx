@@ -115,6 +115,9 @@ function useAppState() {
   };
   useEffect(() => {
     let active = true;
+    if (Platform.OS === "web" && "serviceWorker" in navigator) {
+      void navigator.serviceWorker.register("/service-worker.js").catch(() => undefined);
+    }
     void storage
       .get("ombor-language")
       .then(async (lang) => {
