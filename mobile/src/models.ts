@@ -153,4 +153,5 @@ export type TelegramOrderItem = {
   quantity: number;
   unitPrice: number;
   lineTotal: number;
+  imagePath: string | null;
 };
