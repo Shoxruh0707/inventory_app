@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
-import { ScrollView, Text, View } from "react-native";
+import { Pressable, ScrollView, Text, useWindowDimensions, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import {
   Redirect,
   router,
@@ -7,13 +8,15 @@ import {
   useLocalSearchParams,
 } from "expo-router";
 import { useApp } from "../../state";
-import { can, sizeRows } from "../../domain";
+import { can, canCorrectStock, sizeRows } from "../../domain";
 import type { ApiMethod } from "../../api-core";
 import {
   Button,
   Card,
+  colors,
   confirm,
   ErrorBox,
+  IconButton,
   Loading,
   Page,
   Photo,
@@ -25,8 +28,16 @@ export default function Detail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const a = useApp();
   const action = useAction();
+  const { width } = useWindowDimensions();
+  const photoSize = Math.max(1, Math.min(width - 32, 520));
   const [loading, setLoading] = useState(false);
-  const p = a.products.find((p) => String(p.variantId) === id);
+  const [selectedVariantId, setSelectedVariantId] = useState(id);
+  const [maintenanceOpen, setMaintenanceOpen] = useState(false);
+  const baseProduct = a.products.find((product) => String(product.variantId) === id);
+  const articleProducts = baseProduct
+    ? a.products.filter((product) => product.artNo === baseProduct.artNo)
+    : [];
+  const p = articleProducts.find((product) => String(product.variantId) === selectedVariantId) ?? baseProduct;
   useFocusEffect(
     useCallback(() => {
       setLoading(true);
@@ -52,9 +63,11 @@ export default function Detail() {
     );
   const canMutate = can(a.session, "mutateInventory");
   const canSell = can(a.session, "sellProducts");
-  const hasStock =
-    sizeRows(p).some((row) => row.quantity > 0) ||
-    (p.boxStock ?? []).some((box) => Number(box.quantity) > 0);
+  const canCorrect = canCorrectStock(a.session);
+  const availableSizes = sizeRows(p).filter((row) => row.quantity > 0);
+  const unopenedBoxes = (p.boxStock ?? []).filter((box) => Number(box.quantity) > 0);
+  const boxCount = unopenedBoxes.reduce((total, box) => total + Number(box.quantity), 0);
+  const hasStock = availableSizes.length > 0 || boxCount > 0;
   const mutate = async (
     path: string,
     method: ApiMethod = "POST",
@@ -76,92 +89,111 @@ export default function Detail() {
     });
   };
   return (
-    <Page title={p.artNo} back>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={{ gap: 12 }}
-      >
-        {p.images?.length ? (
-          p.images.map((im, i) => (
-            <Photo key={im.id ?? i} path={im.path} size={220} />
-          ))
-        ) : (
-          <Photo size={220} />
-        )}
-      </ScrollView>
+    <Page title="" footer={canSell && (
+      <Button title={a.t("sell")} tone="green" disabled={action.busy || !hasStock}
+        onPress={() => router.push(`/sale/${p.variantId}`)} />
+    )}>
+      <View style={{ width: photoSize, alignSelf: "center" }}>
+        <ScrollView key={p.variantId} horizontal pagingEnabled showsHorizontalScrollIndicator={false}>
+          {p.images?.length ? p.images.map((image, index) => (
+            <View key={image.id ?? index}>
+              <Photo path={image.path} size={photoSize} />
+              {p.images.length > 1 && (
+                <View style={{ position: "absolute", right: 12, bottom: 12, backgroundColor: colors.surface, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 4 }}>
+                  <Txt>{index + 1}/{p.images.length}</Txt>
+                </View>
+              )}
+            </View>
+          )) : <Photo size={photoSize} />}
+        </ScrollView>
+        <View pointerEvents="box-none" style={{ position: "absolute", top: 12, left: 12, right: 12, flexDirection: "row", justifyContent: "space-between" }}>
+          <IconButton icon="chevron-back" label={a.t("back")} onPress={() => router.back()} />
+          {canMutate && (
+            <View style={styles.row}>
+              <IconButton icon="add" label={a.t("addStock")} tone="primary" disabled={action.busy}
+                onPress={() => router.push(`/form?mode=add&id=${p.variantId}`)} />
+              <IconButton icon="create-outline" label={a.t("edit")} disabled={action.busy}
+                onPress={() => router.push(`/form?mode=edit&id=${p.variantId}`)} />
+            </View>
+          )}
+        </View>
+      </View>
       <Card>
-        <Text style={styles.h2}>{p.name}</Text>
-        <Txt muted>
-          {p.colour} · {p.material} · {p.type}
-        </Txt>
-        <Txt muted>{p.seasons.map(a.t).join(" · ")}</Txt>
-        <Text style={styles.title}>{a.money(p.price)}</Text>
+        <Txt muted>{a.t("artNo")}: {p.artNo}</Txt>
+        <Text style={styles.title}>{p.name}</Text>
+        <Txt muted>{a.t("price")}</Txt>
+        <Text style={{ color: colors.green, fontWeight: "900", fontSize: 28 }}>{a.money(p.price)}</Text>
         {can(a.session, "viewLandingPrice") && (
-          <Txt muted>
-            {a.t("cost")}: {a.money(p.landingPrice)}
-          </Txt>
+          <Txt muted>{a.t("cost")}: {a.money(p.landingPrice)}</Txt>
         )}
-        {canSell && hasStock ? (
-          <Button
-            title={a.t("sell")}
-            tone="green"
-            disabled={action.busy}
-            onPress={() => router.push(`/sale/${id}`)}
-          />
-        ) : !hasStock ? (
-          <Txt muted>{a.t("outOfStock")}</Txt>
-        ) : null}
+      </Card>
+      <Card>
+        <Text style={styles.h2}>{a.t("variants")}</Text>
+        <View style={styles.wrap}>
+          {articleProducts.map((variant) => {
+            const active = variant.variantId === p.variantId;
+            return (
+              <Pressable key={variant.variantId} accessibilityRole="button" accessibilityState={{ selected: active }}
+                onPress={() => setSelectedVariantId(String(variant.variantId))}
+                style={[styles.chip, { minHeight: 44, justifyContent: "center" }, active && { backgroundColor: colors.greenSoft, borderColor: colors.green }]}>
+                <Text style={{ fontWeight: active ? "800" : "600", color: active ? colors.green : colors.ink }}>
+                  {variant.colour} · {variant.material}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+        <Txt muted>{[p.type, ...p.seasons.map(a.t)].filter(Boolean).join(" · ")}</Txt>
       </Card>
       <ErrorBox message={action.error} />
       <Card>
         <Text style={styles.h2}>{a.t("looseStock")}</Text>
-        <View style={styles.wrap}>
-          {sizeRows(p).map((row) => (
-            <View key={row.size} style={styles.chip}>
-              <Txt>
-                {row.size}: {row.quantity}
-              </Txt>
-            </View>
-          ))}
-        </View>
+        {availableSizes.length ? (
+          <View style={styles.wrap}>
+            {availableSizes.map((row) => (
+              <View key={row.size} style={{
+                flexBasis: "22%", minWidth: 58, borderRadius: 12,
+                backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.line,
+                alignItems: "center", paddingVertical: 10, gap: 4,
+              }}>
+                <Text style={{ color: colors.ink, fontSize: 18, fontWeight: "800" }}>{row.size}</Text>
+                <Text style={{ color: colors.green, fontSize: 13, fontWeight: "600" }}>{row.quantity} {a.t("pairs")}</Text>
+              </View>
+            ))}
+          </View>
+        ) : <Txt muted>{a.t("noLoosePairs")}</Txt>}
       </Card>
       <Card>
         <Text style={styles.h2}>{a.t("boxes")}</Text>
-        {p.boxStock?.map((box) => (
-          <View key={box.id} style={{ gap: 8 }}>
-            <Txt>
-              {box.sizeRange} — {box.quantity} {a.t("boxes")}
-            </Txt>
-            {canMutate && (
-              <Button
-                title={a.t("openBox")}
-                tone="secondary"
-                disabled={action.busy}
-                onPress={() => void mutate(`/api/box-stock/${box.id}/open`)}
-              />
-            )}
+        <View style={[styles.row, { justifyContent: "space-between" }]}>
+          <Txt muted>{a.t("unopenedBoxes")}</Txt>
+          <Text style={{ color: colors.green, fontSize: 28, fontWeight: "900" }}>{boxCount}</Text>
+        </View>
+        {unopenedBoxes.map((box) => (
+          <View key={box.id} style={{ gap: 8, paddingTop: 10, borderTopWidth: 1, borderTopColor: colors.line }}>
+            <Txt>{box.sizeRange}{unopenedBoxes.length > 1 ? ` · ${box.quantity} ${a.t("boxes")}` : ""}</Txt>
+            {canMutate && <Button title={a.t("openBox")} tone="secondary" disabled={action.busy || !box.id}
+              onPress={() => void mutate(`/api/box-stock/${box.id}/open`, "POST", "openBoxWarning")} />}
           </View>
         ))}
       </Card>
+      {!hasStock && <Txt muted>{a.t("outOfStock")}</Txt>}
       {canMutate && (
-        <>
-          <Card>
-            {(["add", "edit", "prices", "pairs", "boxes"] as const).map(
-              (mode, i) => (
-                <Button
-                  key={mode}
-                  title={a.t(
-                    ["addStock", "edit", "prices", "pairStock", "boxStock"][i],
-                  )}
-                  tone="secondary"
-                  disabled={action.busy}
-                  onPress={() => router.push(`/form?mode=${mode}&id=${id}`)}
-                />
-              ),
-            )}
-          </Card>
-          <Card>
+        <Card>
+          <Pressable accessibilityRole="button" accessibilityState={{ expanded: maintenanceOpen }}
+            onPress={() => setMaintenanceOpen((value) => !value)} style={[styles.row, { justifyContent: "space-between", minHeight: 44 }]}>
+            <Text style={styles.h2}>{a.t("otherActions")}</Text>
+            <Ionicons name={maintenanceOpen ? "chevron-up" : "chevron-down"} size={20} color={colors.green} />
+          </Pressable>
+          {maintenanceOpen && <>
+            <Button title={a.t("prices")} tone="secondary" disabled={action.busy}
+              onPress={() => router.push(`/form?mode=prices&id=${p.variantId}`)} />
+            {canCorrect && <>
+              <Button title={a.t("pairStock")} tone="secondary" disabled={action.busy}
+                onPress={() => router.push(`/form?mode=pairs&id=${p.variantId}`)} />
+              <Button title={a.t("boxStock")} tone="secondary" disabled={action.busy}
+                onPress={() => router.push(`/form?mode=boxes&id=${p.variantId}`)} />
+            </>}
             <Text style={styles.h2}>{a.t("history")}</Text>
             {p.stockAdditions?.map((h) => (
               <View key={h.id} style={{ gap: 6, paddingVertical: 8 }}>
@@ -186,16 +218,18 @@ export default function Detail() {
                 )}
               </View>
             ))}
-          </Card>
-          <Button
-            title={a.t("clearStock")}
-            tone="danger"
-            disabled={action.busy}
-            onPress={() =>
-              void mutate(`/api/products/${p.id}`, "DELETE", "clearWarning")
-            }
-          />
-        </>
+            {canCorrect && (
+              <Button
+                title={a.t("clearStock")}
+                tone="danger"
+                disabled={action.busy}
+                onPress={() =>
+                  void mutate(`/api/products/${p.id}`, "DELETE", "clearWarning")
+                }
+              />
+            )}
+          </>}
+        </Card>
       )}
     </Page>
   );

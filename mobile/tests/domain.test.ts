@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   can,
+  canCorrectStock,
   canManage,
   totals,
   whole,
@@ -22,6 +23,7 @@ import {
   validateVerifiedSignup,
   startupRoute,
   filterInventory,
+  groupInventoryByArticle,
   sizeRows,
   availablePairSizes,
   availableBoxes,
@@ -43,6 +45,22 @@ const noPermissions = {
   manageManagers: false,
   regenerateEntryCode: false,
 };
+
+test("stock corrections require owner or manager membership and inventory permission", () => {
+  for (const storeRole of ["owner", "manager", "seller"] as const) {
+    const session = { store: { storeRole }, permissions: { ...noPermissions, mutateInventory: true } } as any;
+    assert.equal(canCorrectStock(session), storeRole !== "seller");
+    assert.equal(canCorrectStock({ ...session, permissions: noPermissions }), false);
+  }
+  assert.equal(canCorrectStock(null), false);
+});
+
+test("an incomplete login response does not grant permissions or crash the app", () => {
+  const session = { user: { role: "admin" }, store: { storeRole: "owner" } } as any;
+  assert.equal(canManage(session), false);
+  assert.equal(can(session, "sellProducts"), false);
+  assert.equal(canCorrectStock(session), false);
+});
 
 test("startup routing keeps unaffiliated users out of store tabs", () => {
   assert.equal(startupRoute(null), "/auth");
@@ -88,6 +106,16 @@ test("inventory tokens match in any order across attributes and sizes", () => {
   assert.deepEqual(filterInventory(products, "loafer klassik").map((p) => p.variantId), [2]);
   assert.deepEqual(filterInventory(products, ""), products);
   assert.deepEqual(filterInventory(products, "shoe-not-found"), []);
+});
+
+test("groups article variants and keeps all variants when one matches search", () => {
+  const products = [
+    { artNo: "A-1", variantId: 1, colour: "Black", material: "Leather", inventory: [] },
+    { artNo: "A-1", variantId: 2, colour: "Red", material: "Leather", inventory: [] },
+    { artNo: "B-2", variantId: 3, colour: "White", material: "Mesh", inventory: [] },
+  ] as any;
+  assert.deepEqual(groupInventoryByArticle(products).map((group) => group.products.map((p) => p.variantId)), [[1, 2], [3]]);
+  assert.deepEqual(groupInventoryByArticle(products, "red").map((group) => group.products.map((p) => p.variantId)), [[1, 2]]);
 });
 
 test("sizes 33 through 44 are always present and preserve quantities", () => {

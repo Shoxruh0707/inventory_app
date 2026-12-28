@@ -1,4 +1,5 @@
 import { cookieValue } from "./domain.ts";
+import type { Session } from "./models.ts";
 type Transport = (url: string, init: RequestInit) => Promise<Response>;
 type Storage = {
   get: () => Promise<string | null>;
@@ -61,16 +62,26 @@ export class ApiClient {
   fetcher: Transport;
   storage: Storage;
   expired: () => void;
+  browser: boolean;
   constructor(
     origin: string,
     fetcher: Transport,
     storage: Storage,
     expired: () => void,
+    browser = false,
   ) {
     this.origin = origin;
     this.fetcher = fetcher;
     this.storage = storage;
     this.expired = expired;
+    this.browser = browser;
+  }
+  async login(email: string, password: string): Promise<Session> {
+    await this.request("/api/auth/login", "POST", { email, password });
+    const session = await this.request<Session>("/api/auth/me");
+    if (!session?.user || !session.permissions || !("store" in session))
+      throw new ApiError(0, { error: "invalidResponse" });
+    return session;
   }
   async request<T = ApiPayload>(
     path: string,
@@ -84,11 +95,11 @@ export class ApiClient {
     try {
       const response = await this.fetcher(this.origin + path, {
         method,
-        credentials: "omit",
+        credentials: this.browser ? "include" : "omit",
         headers: {
           Accept: "application/json",
           ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
-          ...(cookie ? { Cookie: cookie } : {}),
+          ...(!this.browser && cookie ? { Cookie: cookie } : {}),
         },
         body: body === undefined ? undefined : JSON.stringify(body),
         signal: controller.signal,
@@ -96,7 +107,9 @@ export class ApiClient {
       });
       if (generation !== this.generation)
         throw new ApiError(0, { error: "sessionExpired" });
-      const nextCookie = cookieValue(response.headers.get("set-cookie"));
+      // Browsers manage the HTTP-only session cookie. Native clients persist the
+      // cookie header themselves because their fetch implementation has no jar.
+      const nextCookie = this.browser ? null : cookieValue(response.headers.get("set-cookie"));
       if (nextCookie !== null) {
         this.generation++;
         await this.storage.set(nextCookie === "session=" ? null : nextCookie);
@@ -131,7 +144,7 @@ export class ApiClient {
         }
         throw new ApiError(response.status, payload);
       }
-      if (SESSION_ESTABLISHING_PATHS.has(path) && !nextCookie)
+      if (SESSION_ESTABLISHING_PATHS.has(path) && !nextCookie && !this.browser)
         throw new ApiError(0, { error: "missingCookie" });
       return payload as T;
     } catch (error) {

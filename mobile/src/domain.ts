@@ -9,10 +9,14 @@ export function can(
   session: Session | null,
   permission: keyof PermissionSet,
 ) {
-  return session?.permissions[permission] === true;
+  return session?.permissions?.[permission] === true;
 }
 export function canManage(session: Session | null) {
   return can(session, "mutateInventory");
+}
+export function canCorrectStock(session: Session | null) {
+  const role = session?.store?.storeRole;
+  return canManage(session) && (role === "owner" || role === "manager");
 }
 export function startupRoute(
   session: Session | null,
@@ -44,6 +48,22 @@ export function filterInventory(products: Product[], query: string) {
     );
     return tokens.every((token) => haystack.some((value) => value.includes(token)));
   });
+}
+
+export type ProductArticleGroup = { artNo: string; products: Product[] };
+
+/** Group variants by article while keeping the API's stable product order. */
+export function groupInventoryByArticle(products: Product[], query = "") {
+  const matched = filterInventory(products, query);
+  const articleNumbers = new Set(matched.map((product) => product.artNo));
+  const groups = new Map<string, ProductArticleGroup>();
+  for (const product of products) {
+    if (!articleNumbers.has(product.artNo)) continue;
+    const existing = groups.get(product.artNo);
+    if (existing) existing.products.push(product);
+    else groups.set(product.artNo, { artNo: product.artNo, products: [product] });
+  }
+  return [...groups.values()];
 }
 export function sizeRows(product: Pick<Product, "inventory">) {
   const quantities = new Map(
@@ -107,7 +127,7 @@ export function validateVerifiedSignup(value: {
   fname: string;
   lname: string;
   email: string;
-  phoneNumber: string;
+  phoneNumber?: string;
   password: string;
   passwordConfirmation: string;
 }) {
@@ -124,7 +144,7 @@ export function validateVerifiedSignup(value: {
     !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
   )
     throw new Error("invalidEmail");
-  if (!/^\+[1-9]\d{6,13}$/.test(value.phoneNumber.trim()))
+  if (value.phoneNumber?.trim() && !/^\+[1-9]\d{6,13}$/.test(value.phoneNumber.trim()))
     throw new Error("invalidPhone");
   validatePasswordPair(value.password, value.passwordConfirmation);
 }

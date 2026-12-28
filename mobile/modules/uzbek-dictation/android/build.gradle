@@ -1,0 +1,34 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+android {
+  namespace 'me.ombor.dictation'
+  defaultConfig {
+    versionCode 1
+    versionName '1.0.0'
+  }
+}
+
+def tinyAsrPath = providers.environmentVariable('OMBOR_TINYASR_ARTIFACTS').orNull
+if (tinyAsrPath == null) {
+  throw new GradleException('TinyASR build artifacts are required. Run scripts/prepare-tinyasr-artifacts.ps1.')
+}
+
+dependencies {
+  implementation 'net.java.dev.jna:jna:5.18.1@aar'
+}
+
+def tinyAsr = file(tinyAsrPath)
+def verifyTinyAsr = tasks.register('verifyTinyAsrArtifacts') {
+  doLast {
+    for (def entry : ['assets/uz.tzf.gzip', 'assets/silero_vad.onnx.gzip', 'assets/tinyasr-LICENSE.txt', 'jniLibs/arm64-v8a/libtinyasr.so']) {
+      if (!new File(tinyAsr, entry).isFile()) throw new GradleException('Missing TinyASR build artifact: ' + entry)
+    }
+  }
+}
+tasks.matching { it.name.endsWith('JniLibFolders') }.configureEach { dependsOn(verifyTinyAsr) }
+android.sourceSets.main.java.srcDir('src/tinyasr/java')
+android.sourceSets.main.assets.srcDir(new File(tinyAsr, 'assets'))
+android.sourceSets.main.jniLibs.srcDir(new File(tinyAsr, 'jniLibs'))

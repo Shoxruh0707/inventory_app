@@ -4,8 +4,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { Redirect, router } from "expo-router";
 import { useApp } from "../state";
 import { useAuthFlow } from "../auth-flow";
-import { validateVerifiedSignup } from "../domain";
-import type { Session } from "../models";
+import { startupRoute, validateVerifiedSignup } from "../domain";
 import {
   Button,
   Card,
@@ -30,20 +29,18 @@ export default function Auth() {
   const fnameRef = useRef<TextInput>(null);
   const lnameRef = useRef<TextInput>(null);
   const emailRef = useRef<TextInput>(null);
-  const phoneRef = useRef<TextInput>(null);
   const passwordRef = useRef<TextInput>(null);
   const confirmationRef = useRef<TextInput>(null);
   const [form, setForm] = useState({
     fname: "",
     lname: "",
     email: "",
-    phoneNumber: "+998",
     password: "",
     passwordConfirmation: "",
   });
-  if (a.session) return <Redirect href="/" />;
+  if (a.session) return <Redirect href={startupRoute(a.session)} />;
   const field = (key: keyof typeof form) => ({
-    label: a.t(key === "phoneNumber" ? "phone" : key),
+    label: a.t(key),
     value: form[key],
     onChangeText: (value: string) =>
       setForm((current) => ({ ...current, [key]: value })),
@@ -55,7 +52,6 @@ export default function Auth() {
           fname: form.fname.trim(),
           lname: form.lname.trim(),
           email: form.email.trim().toLocaleLowerCase(),
-          phoneNumber: form.phoneNumber.trim(),
           password: form.password,
           passwordConfirmation: form.passwordConfirmation,
         };
@@ -78,16 +74,11 @@ export default function Auth() {
         router.push("/verify-signup");
         return;
       }
-      if (!form.phoneNumber.trim() || !form.password)
+      if (!form.email.trim() || !form.password)
         throw new Error("required");
-      const session = await a.api.request<Session>(
-        "/api/auth/login",
-        "POST",
-        { phoneNumber: form.phoneNumber.trim(), password: form.password },
-      );
+      const session = await a.api.login(form.email.trim().toLocaleLowerCase(), form.password);
       setForm((current) => ({ ...current, password: "" }));
       a.setSession(session);
-      router.replace("/");
     });
   }
   return (
@@ -98,12 +89,12 @@ export default function Auth() {
             width: 52,
             height: 52,
             borderRadius: 17,
-            backgroundColor: colors.green,
+            backgroundColor: colors.greenSoft,
             alignItems: "center",
             justifyContent: "center",
           }}
         >
-          <Ionicons name="layers" size={27} color="#fff" />
+          <Ionicons name="cube-outline" size={27} color={colors.green} />
         </View>
         <Text style={[styles.title, { color: colors.navy }]}>Ombor</Text>
         <Text style={[styles.h2, { fontSize: 17 }]}>{a.t("welcome")}</Text>
@@ -121,7 +112,7 @@ export default function Auth() {
             flexDirection: "row",
             padding: 3,
             borderRadius: 12,
-            backgroundColor: "#e6ebe7",
+            backgroundColor: colors.surface,
           }}
         >
           {([false, true] as const).map((value) => {
@@ -139,7 +130,7 @@ export default function Auth() {
                   paddingHorizontal: 15,
                   paddingVertical: 9,
                   borderRadius: 10,
-                  backgroundColor: active ? "#fff" : "transparent",
+                  backgroundColor: active ? colors.greenSoft : "transparent",
                 }}
               >
                 <Text
@@ -180,26 +171,18 @@ export default function Auth() {
               onSubmitEditing={() => emailRef.current?.focus()}
               maxLength={20}
             />
-            <Field
-              {...field("email")}
-              inputRef={emailRef}
-              returnKeyType="next"
-              onSubmitEditing={() => phoneRef.current?.focus()}
-              keyboardType="email-address"
-              autoCapitalize="none"
-              autoComplete="email"
-              maxLength={254}
-            />
           </>
         )}
         <Field
-          {...field("phoneNumber")}
-          inputRef={phoneRef}
+          {...field("email")}
+          inputRef={emailRef}
           returnKeyType="next"
           onSubmitEditing={() => passwordRef.current?.focus()}
-          keyboardType="phone-pad"
-          autoComplete="tel"
+          keyboardType="email-address"
           autoCapitalize="none"
+          autoCorrect={false}
+          autoComplete="email"
+          maxLength={254}
         />
         <Field
           {...field("password")}
