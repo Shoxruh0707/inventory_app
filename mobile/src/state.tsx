@@ -16,6 +16,9 @@ import type { Session, Product, Meta } from "./models";
 export const ORIGIN = Platform.OS === "web"
   ? (process.env.EXPO_PUBLIC_API_ORIGIN ?? "")
   : (process.env.EXPO_PUBLIC_API_ORIGIN ?? "https://ombor.me");
+const apiFetch = Platform.OS === "web"
+  ? globalThis.fetch.bind(globalThis)
+  : nativeFetch;
 // Web uses the browser's HTTP-only session cookie. Installed apps use OS secure storage.
 const memory = new Map<string, string>();
 const storage = {
@@ -70,7 +73,7 @@ function useAppState() {
     () =>
       new ApiClient(
         ORIGIN,
-        nativeFetch as unknown as typeof fetch,
+        apiFetch as unknown as typeof fetch,
         {
           get: () => storage.get("ombor-session"),
           set: (v) => storage.set("ombor-session", v),
