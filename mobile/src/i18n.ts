@@ -331,10 +331,6 @@ export const messages = {
     "Rasm hajmi 5 MB dan oshmasin.",
     "Фото должно быть не больше 5 МБ.",
   ],
-  photoUploadFailed: [
-    "Rasmni serverga yuklab bo‘lmadi. Internetni tekshirib, rasmni qayta tanlang.",
-    "Не удалось загрузить фото на сервер. Проверьте интернет и выберите фото ещё раз.",
-  ],
   boxCount: ["Qutilar soni", "Количество коробок"],
   perBox: ["Har bir qutidagi juftlar", "Пары в каждой коробке"],
   looseStock: ["Donalab sotiladigan juftlar", "Пары для поштучной продажи"],

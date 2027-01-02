@@ -91,8 +91,7 @@ export class ApiClient {
     const generation = this.generation;
     const cookie = await this.storage.get();
     const controller = new AbortController();
-    const timeoutMs = path === "/api/uploads/temp" ? 90000 : 30000;
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const timer = setTimeout(() => controller.abort(), 30000);
     try {
       const response = await this.fetcher(this.origin + path, {
         method,

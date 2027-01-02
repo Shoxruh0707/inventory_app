@@ -11,7 +11,7 @@
       "bundleIdentifier": "me.ombor.mobile"
     },
     "android": {
-      "versionCode": 10,
+      "versionCode": 7,
       "permissions": [
         "INTERNET",
         "CAMERA",
