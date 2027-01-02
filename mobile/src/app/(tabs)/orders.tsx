@@ -76,7 +76,12 @@ export default function Orders() {
         </View>)}</View>
         <View style={{ borderTopWidth: 1, borderColor: colors.line, paddingTop: 10, gap: 5 }}>
           <View style={[styles.row, { justifyContent: "space-between" }]}><Txt muted>{a.t("order_total")}</Txt><Text style={{ color: colors.green, fontSize: 17, fontWeight: "800" }}>{a.money(item.total)}</Text></View>
-          <Txt muted>{a.t("order_location")}</Txt>
+          <Txt muted>{item.deliveryMethod === "yandex" ? "Yandex orqali yetkazish manzili" : item.deliveryMethod === "uzpost" ? "Tanlangan UzPost filiali" : a.t("order_location")}</Txt>
+          {item.deliveryMethod === "yandex" && item.deliveryAddress ? <Txt>{item.deliveryAddress}</Txt> : null}
+          {item.deliveryMethod === "uzpost" ? <View style={{ gap: 3 }}>
+            <Txt>{item.uzpostBranchName || "UzPost filiali"}{item.uzpostBranchIndex ? ` · ${item.uzpostBranchIndex}` : ""}</Txt>
+            {item.uzpostBranchAddress ? <Txt muted>{item.uzpostBranchAddress}</Txt> : null}
+          </View> : null}
           <View style={{ flexDirection: "row", gap: 8 }}>
             <View style={{ flex: 1 }}><Button title="Google Maps" tone="secondary" onPress={() => void Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${item.latitude},${item.longitude}`).catch(() => undefined)} /></View>
             <View style={{ flex: 1 }}><Button title="Yandex Maps" tone="secondary" onPress={() => void openYandexMaps(item.latitude, item.longitude)} /></View>
