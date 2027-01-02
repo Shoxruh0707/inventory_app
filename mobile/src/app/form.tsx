@@ -4,7 +4,7 @@ import { Redirect, router, useLocalSearchParams } from "expo-router";
 import { useApp } from "../state";
 import type { Photo, Product, StockBox } from "../models";
 import { canCorrectStock, productSuggestions, whole } from "../domain";
-import { unwrapData } from "../api-core";
+import { ApiError, unwrapData } from "../api-core";
 import { imageReferences, parseBoxComposition } from "../operation";
 import { pickPhotos, takePhoto } from "../photos";
 import { ProductDictationCard } from "../product-dictation-card";
@@ -333,7 +333,10 @@ function ProductForm({
           temporaryIds.current.add(result.tempId);
           uploaded[index] = { tempId: result.tempId, path: result.path, uri: photo.uri };
         } catch (error) {
-          uploadError ??= error;
+          uploadError ??=
+            error instanceof ApiError && error.status === 0
+              ? new Error("photoUploadFailed")
+              : error;
         }
       }
     };
@@ -412,7 +415,7 @@ function ProductForm({
   );
   return (
     <Page title={title} back>
-      <View pointerEvents={action.busy ? "none" : "auto"} style={{ gap: 16 }}>
+      <View style={{ gap: 16 }}>
         {p && (
           <Txt muted>
             {p.artNo} · {p.colour} · {p.material}
@@ -695,6 +698,7 @@ function ProductForm({
                       label={a.t("remove")}
                       tone="danger"
                       size={15}
+                      disabled={action.busy}
                       onPress={() => removePhoto(photo, i)}
                       style={{
                         position: "absolute",

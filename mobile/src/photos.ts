@@ -4,11 +4,11 @@ import type { Photo } from "./models";
 
 async function processPhoto(uri: string, position: number): Promise<Photo> {
   const context = ImageManipulator.manipulate(uri);
-  context.resize({ width: 1200 });
+  context.resize({ width: 1000 });
   const rendered = await context.renderAsync();
   const image = await rendered.saveAsync({
     format: SaveFormat.JPEG,
-    compress: 0.76,
+    compress: 0.62,
     base64: true,
   });
   if (!image.base64 || image.base64.length * 0.75 > 5 * 1024 * 1024)
