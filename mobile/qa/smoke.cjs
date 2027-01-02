@@ -241,7 +241,7 @@ const fs = require("node:fs");
   });
 
   try {
-    await page.goto("http://127.0.0.1:4173");
+    await page.goto("http://127.0.0.1:4174");
     await page.getByRole("button", { name: "ru", exact: true }).click();
     await page.getByRole("button", { name: "Войти", exact: true }).first().waitFor();
     await page.getByRole("button", { name: "Регистрация", exact: true }).click();

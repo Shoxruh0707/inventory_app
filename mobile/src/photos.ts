@@ -4,11 +4,11 @@ import type { Photo } from "./models";
 
 async function processPhoto(uri: string, position: number): Promise<Photo> {
   const context = ImageManipulator.manipulate(uri);
-  context.resize({ width: 1400 });
+  context.resize({ width: 1200 });
   const rendered = await context.renderAsync();
   const image = await rendered.saveAsync({
     format: SaveFormat.JPEG,
-    compress: 0.8,
+    compress: 0.76,
     base64: true,
   });
   if (!image.base64 || image.base64.length * 0.75 > 5 * 1024 * 1024)
@@ -32,11 +32,17 @@ export async function pickPhotos(remaining?: number): Promise<Photo[]> {
     ...(remaining === undefined ? {} : { selectionLimit: remaining }),
   });
   if (result.canceled) return [];
-  return Promise.all(
-    result.assets
-      .slice(0, remaining ?? result.assets.length)
-      .map((asset, index) => processPhoto(asset.uri, index)),
-  );
+  const assets = result.assets.slice(0, remaining ?? result.assets.length);
+  const photos = new Array<Photo>(assets.length);
+  let nextIndex = 0;
+  const worker = async () => {
+    while (nextIndex < assets.length) {
+      const index = nextIndex++;
+      photos[index] = await processPhoto(assets[index].uri, index);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(2, assets.length) }, () => worker()));
+  return photos;
 }
 
 export async function takePhoto(): Promise<Photo | null> {

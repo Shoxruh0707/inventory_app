@@ -134,6 +134,11 @@ export type TelegramOrder = {
   phoneNumber: string;
   latitude: number;
   longitude: number;
+  deliveryMethod: "yandex" | "uzpost" | null;
+  deliveryAddress: string | null;
+  uzpostBranchIndex: string | null;
+  uzpostBranchName: string | null;
+  uzpostBranchAddress: string | null;
   status: "pending" | "confirmed" | "rejected";
   total: number;
   handledBy: number | null;
@@ -153,4 +158,5 @@ export type TelegramOrderItem = {
   quantity: number;
   unitPrice: number;
   lineTotal: number;
+  imagePath: string | null;
 };

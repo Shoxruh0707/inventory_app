@@ -315,30 +315,41 @@ function ProductForm({
     });
   }
   const uploadPhotos = async (selected: Photo[]) => {
-    const uploaded: Photo[] = [];
-    try {
-      for (const photo of selected) {
-        const payload = await a.api.request<
-          | { tempId: string; path: string }
-          | { success: true; data: { tempId: string; path: string } }
-        >("/api/uploads/temp", "POST", {
-          image: { name: photo.name, type: photo.type, data: photo.data },
-        });
-        const result = unwrapData(payload);
-        temporaryIds.current.add(result.tempId);
-        uploaded.push({ tempId: result.tempId, path: result.path, uri: photo.uri });
-      }
-      return uploaded;
-    } catch (error) {
-      for (const photo of uploaded)
-        if (photo.tempId) {
-          temporaryIds.current.delete(photo.tempId);
-          await a.api
-            .request(`/api/uploads/temp/${encodeURIComponent(photo.tempId)}`, "DELETE")
-            .catch(() => undefined);
+    const uploaded = new Array<Photo | undefined>(selected.length);
+    let nextIndex = 0;
+    let uploadError: unknown;
+    const worker = async () => {
+      while (!uploadError && nextIndex < selected.length) {
+        const index = nextIndex++;
+        const photo = selected[index];
+        try {
+          const payload = await a.api.request<
+            | { tempId: string; path: string }
+            | { success: true; data: { tempId: string; path: string } }
+          >("/api/uploads/temp", "POST", {
+            image: { name: photo.name, type: photo.type, data: photo.data },
+          });
+          const result = unwrapData(payload);
+          temporaryIds.current.add(result.tempId);
+          uploaded[index] = { tempId: result.tempId, path: result.path, uri: photo.uri };
+        } catch (error) {
+          uploadError ??= error;
         }
-      throw error;
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(3, selected.length) }, () => worker()));
+    const completed = uploaded.filter((photo): photo is Photo => Boolean(photo));
+    if (uploadError) {
+      await Promise.all(completed.map(async (photo) => {
+        if (!photo.tempId) return;
+        temporaryIds.current.delete(photo.tempId);
+        await a.api
+          .request(`/api/uploads/temp/${encodeURIComponent(photo.tempId)}`, "DELETE")
+          .catch(() => undefined);
+      }));
+      throw uploadError;
     }
+    return completed;
   };
   const removePhoto = (photo: Photo, index: number) =>
     void action.run(async () => {
